@@ -486,3 +486,15 @@ confirmed by the next Windows run.
 Full Alpine/musl regression now passes 29/29 (88.92 s), and isolated single-file
 actual GUI create/extract plus embedded worker static-ELF checks pass after the
 window-title use-after-free fix. These are local results, not a CI release yet.
+
+Actions run 46256469202: ARM64 progressed after the C++ header fix and exposed
+an upstream Sha512.c debug printf outside its PRF(...) guard. <stdio.h> is only
+included for debug builds, so strict C99 rejected the release ARM probe. Wrapped
+that debug print in the existing PRF guard; algorithm/probe logic is unchanged.
+The actual ARM64 frontend compilation of Sha512.c now passes locally.
+
+Windows in run 46256469202 passes real ZIP worker byte checks and normal FM
+startup/close after static DLL linking. Only packaging then failed: NSIS File /r
+reported no files for the forward-slash wildcard path. Payload exists (the prior
+smoke used those exact files); NSIS script paths/wildcard now use native Windows
+backslashes. This needs confirmation by the next runner, not a skipped test.

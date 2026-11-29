@@ -92,7 +92,9 @@ def main():
         if windows:
             archive=a.output/(name+'.exe')
             nsis=Path(tmp)/'portable.nsi'
-            nsis.write_text('\n'.join(['Unicode true', '!include "FileFunc.nsh"', 'Name "7-Zip File Manager"', 'Icon "'+(ROOT/'CPP/7zip/UI/FileManager/FM.ico').as_posix()+'"', 'OutFile "'+archive.as_posix()+'"', 'RequestExecutionLevel user', 'SilentInstall silent', 'AutoCloseWindow true', 'Section', 'InitPluginsDir', 'SetOutPath "$PLUGINSDIR"', 'File /r "'+package.as_posix()+'/*"', '${GetParameters} $R0', 'ExecWait \'"$PLUGINSDIR\\7zFM.exe" $R0\' $R1', 'SetErrorLevel $R1', 'SectionEnd', '']))
+            native=lambda path: str(path).replace('/', '\\')
+            print('Packaging Windows portable EXE:',sum(p.is_file() for p in package.rglob('*')),'files',flush=True)
+            nsis.write_text('\n'.join(['Unicode true', '!include "FileFunc.nsh"', 'Name "7-Zip File Manager"', 'Icon "'+native(ROOT/'CPP/7zip/UI/FileManager/FM.ico')+'"', 'OutFile "'+native(archive)+'"', 'RequestExecutionLevel user', 'SilentInstall silent', 'AutoCloseWindow true', 'Section', 'InitPluginsDir', 'SetOutPath "$PLUGINSDIR"', 'File /r "'+native(package)+'\\*"', '${GetParameters} $R0', 'ExecWait \'"$PLUGINSDIR\\7zFM.exe" $R0\' $R1', 'SetErrorLevel $R1', 'SectionEnd', '']))
             subprocess.run(['makensis','/V2',str(nsis)],check=True)
         else:
             with tarfile.open(archive,'w:gz') as out:out.add(package,arcname=name)
