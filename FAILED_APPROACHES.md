@@ -564,3 +564,10 @@ using timespec_get (macOS 10.15). Replace it with CLOCK_REALTIME clock_gettime,
 available at the requested 10.12 minimum; keep nanosecond FILETIME conversion
 and use time() as a seconds-precision fallback if the clock fails. Runtime
 availability checks remain errors, so further newer APIs cannot silently ship.
+
+ARM run 46281042636 passes 26/26 and validates FM/G minimum 11.0. The next check
+correctly finds the codec dylib's own install ID still pointing into build/ci.
+The bundler had normalized IDs only for Frameworks libraries, leaving the
+original codec in Contents/MacOS unchanged. Normalize every bundled dylib:
+Frameworks uses @rpath/name; executable-adjacent libraries use @loader_path/name.
+Do not exempt absolute codec IDs from the final dependency/path validation.

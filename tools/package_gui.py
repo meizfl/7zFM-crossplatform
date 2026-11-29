@@ -44,7 +44,9 @@ def bundle_libraries(executables,destination,mac):
     if mac:
         for binary,links in edges.items():
             for old,name in links:subprocess.run(['install_name_tool','-change',old,'@rpath/'+name,str(binary)],check=True)
-            if binary.parent==destination:subprocess.run(['install_name_tool','-id','@rpath/'+binary.name,str(binary)],check=True)
+            if binary.suffix=='.dylib':
+                identity=('@rpath/' if binary.parent==destination else '@loader_path/')+binary.name
+                subprocess.run(['install_name_tool','-id',identity,str(binary)],check=True)
         # Do not let the packaged smoke test accidentally load build-tree libs.
         for binary in edges:
             loads=run('otool','-l',binary)
