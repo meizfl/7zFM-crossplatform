@@ -550,3 +550,10 @@ The patch guards setters with @available, preserving native always-synchronized
 Sierra behavior and returning unsupported for disabling VSync there. It keeps
 Metal compiled and retains existing behavior on newer OS versions. Strict API
 availability checks stay enabled; full Intel dependency rebuild is pending.
+
+ARM source-built package run 46260095347 passes 26/26 then deployment validation
+incorrectly reports OS versions ['11.0', '1167.5']. LC_BUILD_VERSION contains both
+minos and a nested linker-tool version: only minos is the OS minimum. The checker
+now reads minos for LC_BUILD_VERSION and version for LC_VERSION_MIN_MACOSX.
+A regression fixture includes linker 1167.5, SDK 15.5, source 26.6 and real OS 11;
+it still rejects OS 11 against a 10.12 target. Local parser regression passes.

@@ -64,6 +64,7 @@ jobs:
         run: bash tools/ci_macos_deps.sh
       - name: Verify Sierra file-time fallback
         run: |
+          python3 tools/test_macos_target.py
           /usr/bin/clang -mmacosx-version-min="$MACOSX_DEPLOYMENT_TARGET" -Werror=unguarded-availability-new tools/test_macos_legacy_times.c -o build/test-macos-times
           build/test-macos-times
       - name: Reproducible build date
