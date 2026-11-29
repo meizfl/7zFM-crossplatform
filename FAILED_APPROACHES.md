@@ -541,3 +541,12 @@ CMakeLists confirms PNG_FRAMEWORK defaults ON on Apple; the packager deliberatel
 handles dylib dependencies, not arbitrary framework layouts. Set the supported
 PNG_FRAMEWORK=OFF option while retaining PNG_SHARED=ON; this preserves PNG APIs
 and yields the normal dylib format consumed by the existing dependency bundler.
+
+Intel source-dependency run 46259409842 reaches SDL compilation with minimum
+10.12 and correctly rejects three unguarded CAMetalLayer.displaySyncEnabled
+setters (10.13 API). Exact pinned source was inspected and a patch applies
+cleanly to its SHA-256 0fec98b769879142333023588c5833f483978a88aeaa1d1ee57c255df7eacfc3.
+The patch guards setters with @available, preserving native always-synchronized
+Sierra behavior and returning unsupported for disabling VSync there. It keeps
+Metal compiled and retains existing behavior on newer OS versions. Strict API
+availability checks stay enabled; full Intel dependency rebuild is pending.

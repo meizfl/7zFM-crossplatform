@@ -1,0 +1,47 @@
+--- a/src/render/metal/SDL_render_metal.m
++++ b/src/render/metal/SDL_render_metal.m
+@@ -2101,17 +2101,22 @@
+ {
+ #if defined(SDL_PLATFORM_MACOS) || TARGET_OS_MACCATALYST
+     SDL3METAL_RenderData *data = (__bridge SDL3METAL_RenderData *)renderer->internal;
+-    switch (vsync) {
+-    case 0:
+-        data.mtllayer.displaySyncEnabled = NO;
+-        break;
+-    case 1:
+-        data.mtllayer.displaySyncEnabled = YES;
+-        break;
+-    default:
+-        return SDL_Unsupported();
+-    }
+-    return true;
++    /* 7zFM Sierra compatibility: CAMetalLayer is always synchronized on
++     * 10.12; disabling display sync requires the 10.13 property. */
++    if (@available(macOS 10.13, *)) {
++        switch (vsync) {
++        case 0:
++            data.mtllayer.displaySyncEnabled = NO;
++            break;
++        case 1:
++            data.mtllayer.displaySyncEnabled = YES;
++            break;
++        default:
++            return SDL_Unsupported();
++        }
++        return true;
++    }
++    return vsync == 1 ? true : SDL_Unsupported();
+ #else
+     switch (vsync) {
+     case 1:
+@@ -2427,7 +2432,9 @@
+         SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_P010);
+ 
+ #if defined(SDL_PLATFORM_MACOS) || TARGET_OS_MACCATALYST
+-        data.mtllayer.displaySyncEnabled = NO;
++        if (@available(macOS 10.13, *)) {
++            data.mtllayer.displaySyncEnabled = NO;
++        }
+ #endif
+ 
+         // https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf

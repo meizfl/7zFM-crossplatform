@@ -56,6 +56,7 @@ meson compile -C "$sources/cairo-build" -j3
 meson install -C "$sources/cairo-build"
 git clone --depth 1 --branch release-3.4.20 https://github.com/libsdl-org/SDL.git "$sources/SDL"
 test "$(git -C "$sources/SDL" rev-parse HEAD)" = f00dc919ca35b9756316e86c4777392de442f9b2
+patch -d "$sources/SDL" -p1 < tools/patches/sdl3-sierra-metal.patch
 cmake -S "$sources/SDL" -B "$sources/sdl-output" -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_X11=OFF -DSDL_AUDIO=OFF -DSDL_HIDAPI=OFF -DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF
 cmake --build "$sources/sdl-output" --parallel 3
 cmake --install "$sources/sdl-output"
