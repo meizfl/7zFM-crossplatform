@@ -65,7 +65,27 @@ def run(command):
         raise RuntimeError(p.stdout)
     return p.stdout
 
-def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False):
+def mingw_cxx_headers():
+    """Cross C++ headers are not auto-discovered for ARM64 on macOS."""
+    compiler = shutil.which('x86_64-w64-mingw32-g++')
+    if not compiler:
+        return []
+    result = subprocess.run([compiler, '-E', '-x', 'c++', '-v', '-'], input='',
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    headers = []
+    searching = False
+    for line in result.stderr.splitlines():
+        if '#include <...> search starts here:' in line:
+            searching = True
+            continue
+        if 'End of search list.' in line:
+            break
+        path = Path(line.strip())
+        if searching and path.is_dir() and ('c++' in str(path) or (path / 'new').is_file()):
+            headers.append(path)
+    return headers
+
+def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False, cxx_headers=()):
     name = str(source.relative_to(ROOT)).replace('/', '__')
     ir = out / (name + '.ll')
     obj = out / (name + '.o')
@@ -82,6 +102,8 @@ def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False):
         flags += ['-I' + str(out)]
     if source.suffix == '.cpp':
         flags += ['-std=c++17']
+        for header in cxx_headers:
+            flags += ['-isystem', str(header)]
     stamp=out/(name+'.recipe')
     recipe=hashlib.sha256((repr(flags)+str(Path(__file__).stat().st_mtime_ns)).encode()).hexdigest()
     if obj.exists() and dep.exists() and stamp.exists() and stamp.read_text()==recipe:
@@ -140,10 +162,11 @@ def main():
         return 0
     write_header(out / "7zBuildDate.h")
     selected = sources(args.bundle)
+    cxx_headers = mingw_cxx_headers() if platform.system() == 'Darwin' else []
     builtin_codecs = os.environ.get('Z7_BUILTIN_CODECS') == '1'
     manifest = {'builtin_codecs': builtin_codecs, 'sources': [str(p.relative_to(ROOT)) for p in selected], 'objects': [], 'failures': {}}
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(compile_source, p, out, overlay, clang, args.sdk, builtin_codecs): p for p in selected}
+        futures = {pool.submit(compile_source, p, out, overlay, clang, args.sdk, builtin_codecs, cxx_headers): p for p in selected}
         for count, future in enumerate(as_completed(futures), 1):
             source = str(futures[future].relative_to(ROOT))
             try:

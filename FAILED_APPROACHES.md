@@ -467,3 +467,22 @@ logging its old `title` pointer after original WM_CREATE had replaced/freed it.
 Musl unmapped that allocation; glibc had masked the use-after-free. Logging now
 reads current window-owned strings and checks that WM_CREATE did not destroy
 the window. Rebuild and actual standalone tests are required before publication.
+
+Actions run 46255646592: both macOS runners reached C++ compilation but could
+not find <new>. Clang does not auto-discover cross C++ headers on these hosts;
+the builder now asks the installed x86_64 MinGW G++ for its C++ include search
+paths and explicitly supplies them. SDK discovery now selects the 64-bit header
+tree instead of the first (i686) match. Real ARM64 Windows-header frontend and
+ARM64 Mach-O About-object compilation pass locally; full macOS run still pending.
+
+Windows built all three binaries and passed build-date tests, but worker smoke
+returned 2 under -y. GUI source suppresses error dialogs under -y and restricts
+DLL search to system/user directories. The DLL link used static libstdc++/libgcc
+but not fully static dependency selection. Added -static to the DLL as well;
+a local relink's import table has only Windows system libraries. CI logs now
+print that import table before the actual worker test. This remains to be
+confirmed by the next Windows run.
+
+Full Alpine/musl regression now passes 29/29 (88.92 s), and isolated single-file
+actual GUI create/extract plus embedded worker static-ELF checks pass after the
+window-title use-after-free fix. These are local results, not a CI release yet.

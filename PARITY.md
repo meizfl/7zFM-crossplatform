@@ -6,6 +6,15 @@ actual SDL input checks.
 
 ## Current work / resume here
 
+Latest confirmed static Linux evidence: Alpine/musl ELF and embedded separate
+7zG have no PT_INTERP or DT_NEEDED. A copy of only the final 7zFM into an empty
+folder creates/extracts a Unicode 7z archive with exact bytes through its embedded
+worker, without creating adjacent files. Payload is verified/extracted to an
+owner-only content-addressed application cache. This is real static linkage,
+not AppImage; full musl regression and CI artifacts are still pending.
+Host glibc regression baseline: 29/29 passed (88.54 s).
+Actions fix commit be30b68 runs at 46255646592; monitor until all jobs finish.
+
 User focus is now GitHub Actions. Required output is one **static musl ELF**
 on Linux (not AppImage), one portable EXE on Windows, and .app for macOS Intel
 and ARM. First push 2045ab9 started run 46209347462; all four jobs failed during

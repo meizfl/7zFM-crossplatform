@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   linux-musl:
     name: linux-x86_64-musl-static
@@ -56,7 +56,7 @@ jobs:
         run: |
           brew install llvm mingw-w64 pkgconf sdl3 cairo freetype ninja zstd sevenzip
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-          sdk="$(find -L "$(brew --prefix mingw-w64)" -path '*/include/windows.h' -print -quit)"
+          sdk="$(find -L "$(brew --prefix mingw-w64)" -path '*/x86_64-w64-mingw32/include/windows.h' -print -quit)"
           test -n "$sdk"
           echo "Z7_MINGW_INCLUDE=${sdk%/windows.h}" >> "$GITHUB_ENV"
           echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
@@ -111,9 +111,10 @@ jobs:
         run: |
           set -euo pipefail
           export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
-          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS='-static -static-libgcc -static-libstdc++' -DCMAKE_SHARED_LINKER_FLAGS='-static-libgcc -static-libstdc++'
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS='-static -static-libgcc -static-libstdc++' -DCMAKE_SHARED_LINKER_FLAGS='-static -static-libgcc -static-libstdc++'
           cmake --build build/ci --parallel 4
           ctest --test-dir build/ci --output-on-failure
+          objdump -p build/ci/7z.dll | sed -n '/DLL Name/p'
           python tools/package_gui.py --bin-dir build/ci --output dist --target windows-x86_64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

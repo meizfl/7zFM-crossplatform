@@ -80,3 +80,12 @@ Stock reference EXE: private gamescope + temporary Wine prefix confirms enabled
 Info/no dialog at zero selected, one dialog after selection. No user desktop windows.
 macOS: one real x86_64 Mach-O About object compiles after COMDAT conversion; no
 complete link/runtime evidence yet. CI matrix preparation is not platform proof.
+
+## First verified static musl prototype
+
+Alpine 3.22 x86_64 with Clang 20 frontend and GCC 14 native link driver:
+7zFM and separate embedded 7zG are statically linked ELF, with no interpreter
+or NEEDED entries. Single-file copied-binary actual SDL create/extract passes
+Unicode and byte checks on the Linux host. No adjacent assets required; private
+application cache extraction is part of the packaging. Full musl CTest and
+GitHub Actions release artifacts are not yet confirmed.

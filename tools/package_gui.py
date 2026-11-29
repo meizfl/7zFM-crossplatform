@@ -72,6 +72,7 @@ def main():
         if not windows:
             bundle_libraries([bindir/n for n in filenames],app/'Contents/Frameworks' if mac else package/'lib',mac)
         if mac:
+            shutil.copytree(package/'licenses',app/'Contents/Resources/Licenses')
             info={'CFBundleName':'7-Zip','CFBundleDisplayName':'7-Zip File Manager','CFBundleIdentifier':'io.github.meizfl.7zfm','CFBundleExecutable':'7zFM','CFBundlePackageType':'APPL','CFBundleShortVersionString':'26.06','CFBundleVersion':'2606','NSHighResolutionCapable':True,'LSMinimumSystemVersion':'15.0'}
             (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info));subprocess.run(['codesign','--force','--deep','--sign','-',str(app)],check=True)
         if not mac and not windows:

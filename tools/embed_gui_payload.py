@@ -9,6 +9,8 @@ def generate(out):
     for folder in ('Lang','Help'):
         base=ROOT/'CPP/7zip/UI'/folder
         files += [(folder+'/'+p.relative_to(base).as_posix(),p,0o600) for p in sorted(base.rglob('*')) if p.is_file()]
+    files += [('Licenses/7zip/'+p.relative_to(ROOT/'DOC').as_posix(),p,0o600) for p in sorted((ROOT/'DOC').rglob('*')) if p.is_file()]
+    files += [('Licenses/Winbox-NOTICE',ROOT/'CPP/Windows/SDL/Winbox/NOTICE',0o600),('Licenses/Resources-NOTICE.txt',ROOT/'CPP/Windows/SDL/Resources/NOTICE.txt',0o600)]
     payload=out/'standalone-payload.bin'
     with payload.open('wb') as stream:
         stream.write(b'Z7PK1\0\0\0')
