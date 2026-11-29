@@ -1,0 +1,12 @@
+#define UNICODE
+#define _UNICODE
+#include <windows.h>
+#include <commctrl.h>
+#include <stdio.h>
+#include <wchar.h>
+static DWORD pid;static HWND root,list,toolbar;static int dialogs;
+static BOOL CALLBACK windows(HWND w,LPARAM p){DWORD id;GetWindowThreadProcessId(w,&id);if(id!=pid || !IsWindowVisible(w))return TRUE;wchar_t cls[80];GetClassNameW(w,cls,80);if(!wcscmp(cls,L"7-Zip::FM"))root=w;else if(!wcscmp(cls,L"#32770")){dialogs++;if(p)PostMessageW(w,WM_CLOSE,0,0);}return TRUE;}
+static BOOL CALLBACK children(HWND w,LPARAM p){wchar_t cls[80];GetClassNameW(w,cls,80);if(!wcscmp(cls,L"SysListView32"))list=w;if(!wcscmp(cls,L"ToolbarWindow32") && SendMessageW(w,TB_COMMANDTOINDEX,551,0)>=0)toolbar=w;return TRUE;}
+int wmain(int argc,wchar_t **argv){if(argc!=3)return 2;wchar_t cmd[8192];swprintf(cmd,8192,L"\"%ls\" \"%ls\"",argv[1],argv[2]);STARTUPINFOW si={sizeof(si)};PROCESS_INFORMATION pi;if(!CreateProcessW(NULL,cmd,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi))return 3;pid=pi.dwProcessId;WaitForInputIdle(pi.hProcess,15000);for(int i=0;i<100 && !root;i++){EnumWindows(windows,0);Sleep(100);}if(!root){TerminateProcess(pi.hProcess,1);return 4;}EnumChildWindows(root,children,0);if(!list || !toolbar)return 5;
+ LVITEMW item={0};item.stateMask=LVIS_SELECTED;void *remote=VirtualAllocEx(pi.hProcess,NULL,sizeof(item),MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);WriteProcessMemory(pi.hProcess,remote,&item,sizeof(item),NULL);SendMessageW(list,LVM_SETITEMSTATE,(WPARAM)-1,(LPARAM)remote);Sleep(200);printf("REFERENCE selected=%lld toolbar-enabled=%lld\n",(long long)SendMessageW(list,LVM_GETSELECTEDCOUNT,0,0),(long long)SendMessageW(toolbar,TB_ISBUTTONENABLED,551,0));PostMessageW(root,WM_COMMAND,551,0);Sleep(800);dialogs=0;EnumWindows(windows,0);printf("REFERENCE unselected-properties-dialogs=%d\n",dialogs);int ok=dialogs==0;
+ item.state=LVIS_SELECTED|LVIS_FOCUSED;item.stateMask=LVIS_SELECTED|LVIS_FOCUSED;WriteProcessMemory(pi.hProcess,remote,&item,sizeof(item),NULL);SendMessageW(list,LVM_SETITEMSTATE,0,(LPARAM)remote);PostMessageW(root,WM_COMMAND,551,0);Sleep(1000);dialogs=0;EnumWindows(windows,1);printf("REFERENCE selected-properties-dialogs=%d\n",dialogs);ok=ok&&dialogs>0;VirtualFreeEx(pi.hProcess,remote,0,MEM_RELEASE);PostMessageW(root,WM_CLOSE,0,0);if(WaitForSingleObject(pi.hProcess,3000)!=WAIT_OBJECT_0)TerminateProcess(pi.hProcess,1);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);return ok?0:1;}

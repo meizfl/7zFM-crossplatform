@@ -1,0 +1,12 @@
+Stock common-control and shell icons from Wine 11.22, Wine project authors.
+License: GNU LGPL 2.1 or later. See COPYING.LIB.
+Upstream source: https://gitlab.winehq.org/wine/wine
+Resources: dlls/shell32 and dlls/comctl32.
+The ICO/DIB image payloads are preserved. tools/extract_wine_icons.py reproduces
+these source assets from the corresponding Wine resource libraries.
+No Wine executable or Wine runtime is required by the resulting 7-Zip port.
+
+7z-ui.ttf / 7z-uib.ttf are Wine Tahoma regular/bold, copyright 2004 Larry
+Snyder, based on Bitstream Vera Sans, copyright 2003 Bitstream, Inc.
+They are distributed under LGPL 2.1 or later; the font files embed the full
+copyright and license notices. They are not Microsoft's Tahoma font files.

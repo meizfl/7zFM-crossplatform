@@ -1,0 +1,425 @@
+# Failed approaches / diagnostic history
+
+## Replacement GUI prototype (historical)
+
+Problem: appearance/behavior diverged from stock 7zFM.
+Attempt: a new simplified frontend, initially considering Qt.
+Result: rejected by user; original GUI source and resource handlers are required.
+Do not resurrect this approach. Qt is excluded by the user.
+
+## Native IR bridge as final architecture
+
+Attempt: compile against MinGW Windows ABI to LLVM IR, retarget to native object
+files, route API calls through uint64/register-stack transport.
+Result: useful x86_64 bootstrap, native code and no Wine runtime, but inherits
+LLP64/UTF-16 layout, hardcoded 64-bit offsets, endian/alignment and compiler/CPU
+assumptions. Current Windows build also forks to original Win32 presentation.
+TASK.md explicitly disallows this as the final design. Do not label it portable
+or add architectural whitelists to conceal the issue. Needs native typed APIs.
+
+## Tiny backend tests mistaken for whole GUI verification
+
+Attempt: enqueue WM_COMMAND test hooks and verify filesystem/archive effects.
+Result: meaningful operation checks passed while actual Edit mouse focus,
+ComboBoxEx Enter, picker entry points, and several controls remained broken.
+User feedback disproved prior broad claims. Keep these checks, add SDL-event
+interaction tests; do not weaken or replace them with only direct handler calls.
+
+## Toolbar white strip on resize
+
+Cause: TB_AUTOSIZE resized/copied the Cairo surface without invalidating newly
+exposed pixels. Old 800-pixel painting remained beside a blank extension.
+Fix: resize and enqueue WM_PAINT/request presentation for the whole toolbar.
+Evidence: grow/shrink/grow regression samples toolbar pixels across final width.
+Do not solve by hardcoding a larger toolbar width.
+
+## Move/refresh SIGSEGV
+
+GDB: native_paint read rows[-1] after original code ensured visibility of -1 in
+an emptied list. EnsureVisible accepted invalid indices and retained negative
+scroll. Fix bounds, reset selection/scroll on deletion, clamp before paint.
+Regression verifies bytes, source removal and empty-source repaint.
+
+## Empty directory treated as unsupported root
+
+Cause: native FindFirstFile skipped . and .., so an empty directory had no first
+entry. CFSFolder::Init's original notification fallback expects FindFirst(*) to
+succeed even there, as Windows does. Fix include dot entries and let original
+CEnumerator filter them. Regression Create Folder/File starts from empty dirs.
+
+## Unicode ZIP reported out of memory
+
+Cause: WideCharToMultiByte failed on unrepresentable OEM characters instead of
+substituting a default character and setting usedDefaultChar as Win32 does.
+The original caller surfaced the conversion failure as memory error.
+Fix codepage conversion semantics. Unicode ZIP byte roundtrip is retained.
+
+## Fake MessageBox success / silent missing APIs
+
+Earlier MessageBox always returned IDOK, making delete confirmations ineffective.
+Missing Win32 APIs aborted the process (HtmlHelpW, MapVirtualKeyW, CopyFileExW,
+properties/shell paths). Typed implementations or explicit unsupported errors
+were added; tests confirm actual command effects. Dispatcher presence alone is
+not functional parity. The audit lists unsupported features separately.
+
+## Short options page / arbitrary gradient tuning
+
+Attempt: paint a gradient only over each resource page's own height.
+Result: Editor page ended mid-container, leaving a large different-color region
+(user screenshot). Source now measures the largest page and sizes each active
+page to the common content area; latest visual result is not yet verified.
+Do not keep tweaking individual RGB values without matched reference capture.
+
+## Native file chooser / ambiguous Open
+
+Earlier File→Open followed original selected-item behavior. User explicitly
+requested a system chooser for this menu, so latest source changes that entry
+point using original CBrowseInfo; double click/Enter must retain item opening.
+Settings/all other browse entry points still need end-to-end tests. English
+.exe-only editor filters are wrong on POSIX; latest source uses all files.
+Silent SDL callback errors were indistinguishable from cancel; common-dialog
+error state has been added but real desktop backend is not verified.
+
+## Headless test leakage risk
+
+SDL dummy does not by itself prevent SDL file-dialog APIs spawning an external
+portal/Zenity window. Current chooser rejects dummy requests unless an explicit
+test selection is provided. Reference Wine must run in a private headless
+compositor with inherited display variables removed. Never test on desktop.
+
+## Build/test sequencing and compile regressions
+
+Some earlier shell sequences continued tests after build failure, exposing old
+binary results. Use set -e / explicit exit checking. Latest compile failure was
+host.c calling SDL_iconv_string/SDL_free without SDL_stdinc.h; include added and
+build/test restarted. Check logs before promoting status.
+
+Git commits cannot currently be used: git status returns "not a git repository"
+in this provided checkout. Do not initialize/replace metadata or destroy changes.
+
+## Address Edit: common focus and ComboBoxEx notification defect
+
+Reproduced with ordinary SDL mouse click, Ctrl+A, Unicode text and Return. Before
+the fix, typing was delivered to the file list and Return navigated elsewhere.
+The base Edit control lacked WM_LBUTTONDOWN focus, and ComboBoxEx lacked
+CBEN_ENDEDITW plus Rebar WM_NOTIFY forwarding. Added typed native notification
+structs, generic focus/caret and text synchronization. Actual SDL Enter and Escape
+regressions now pass; clipboard input is not yet covered. Do not replace this
+with direct CPanel navigation or application-specific input handlers.
+
+## Delete ignored Edit selection
+
+Actual SDL Ctrl+A/Unicode text/Ctrl+A/Delete left the address unchanged.
+The keydown handler deleted only the character after selection_end, which was
+at the end of the string. It now removes the ordered selected byte range, or
+the next complete UTF-8 codepoint for a collapsed selection, honoring read-only.
+Regression reproduced the failure before the fix; five address-input scenarios
+and all 10 CTest groups pass after rebuilding (20.94 s).
+
+## Toolbar input test used stale coordinates
+
+Copy/Move input scenarios passed, but Info initialization failed because the
+test clicked x=280 outside the final button. A fresh hidden screenshot measured
+English 96-DPI button centers 20,60,100,140,180,220,260. Corrected test coordinates,
+not application geometry. All seven toolbar input routes and 11 CTest groups
+then passed. Tests intentionally use a fixed English/96-DPI fixture; this is
+not evidence of HiDPI/localized hit testing.
+
+## Real chooser test-driver failures
+
+The first hidden Zenity selection needed a second Return after GTK resolved the
+location. Selection then passed on private X11 gamescope. Extending to cancel
+exposed a timing race: Escape was sent before focus settled. Added a focus flush
+and a short test-driver delay. A later selection failure traced to generated
+ASCII fixture paths containing underscore: XKeysymToKeycode alone emits the
+unshifted physical key. The XTest helper now derives Shift from XKB levels.
+These are test-driver changes, not speculative application workarounds. The
+real chooser test is separate from default dummy CTest and explicitly requires
+a private compositor. Portal/Wayland and other picker entry points remain
+unverified regardless of a successful Zenity run.
+
+## Real Zenity cancellation was treated as a selected empty filename
+
+Expanded Z7_TRACE identified the actual cancellation callback as `files={"",
+NULL}`, filter=-1. The runtime counted one result, so original BindToPath and
+ShellExecuteExW ran with an empty path and showed an error modal. This explains
+why dummy `!cancel` (a NULL first entry) passed while real Escape failed.
+Normalize an empty first path to no selection in the shared callback. Empty
+paths cannot designate files. Added the `!empty-result` diagnostic fixture to
+exercise the exact callback shape through the normal File/Open menu route.
+After rebuild, actual private X11/Zenity selection and Escape cancellation both passed. Controlled empty-string callback regression also passed.
+
+## Shift navigation discarded Edit selection
+
+Actual SDL Shift+Home followed by Delete removes only the leading slash instead
+of the selected Unicode path. Keydown unconditionally collapses selection_start
+and selection_end, ignoring Shift. The regression failed before the fix. Keydown now preserves the anchor with
+Shift and collapses existing selection to the correct edge without Shift.
+Actual SDL Shift+Home/Delete and Shift+Left Unicode replacement both pass;
+all 11 CTest groups passed (29.31 s).
+
+## Edit selection had no visible state
+
+Ctrl+A changed selection internally but the painter always drew black text on
+white. Hidden screenshot and a pixel regression reproduced the missing blue
+selection. Shared Edit painting now clips the selected range using Cairo text
+advances and system highlight/highlight-text colors; ES_NOHIDESEL uses inactive
+control colors. No geometry or event routing changed. Build and regression
+are running. Full semantic theme conversion remains a separate unresolved task.
+
+## Resource Edit borders were ignored
+
+User reported fields merging with options-page backgrounds. Hidden current
+Editor screenshot confirmed all three fields were white rectangles with no
+edge. Original EditPage2.rc uses EDITTEXT (WS_BORDER by default); runtime stored
+styles but edit_proc painted no border. Generic Edit now honors WS_BORDER and
+WS_EX_CLIENTEDGE using system colors, leaving embedded borderless address edits
+unchanged. The three-field pixel regression passed; full 12-group run pending.
+User additionally reported language-page newline artifacts and resize/move
+jerks. Next investigate STATIC multiline layout, then reproduce resize movement;
+do not conflate them with the border fix.
+
+## Multiline STATIC text was rendered as one centered Cairo line
+
+The language-page source deliberately constructs LF-separated translation and
+author information. The shared STATIC painter used classic_text, a single-line
+centered button/list caption helper, so LF appeared as missing-glyph squares.
+Dedicated shared STATIC layout now handles CR/LF paragraphs, word wrapping,
+alignment, clipping, and SS_NOPREFIX. A hidden Ukrainian language-page screenshot
+has separate lines at the top, no newline boxes. Regression checks ink on three
+successive lines and passes. User's 7-Zip-page report also showed missing ComboBox
+and ListView borders: moving border-style painting into a shared helper is the
+next current change; it is rebuilding and not yet verified.
+
+## Up toolbar command stopped at Rebar
+
+User's green Up button reproduced as a no-op with SDL click (12,85) in a
+Unicode child directory. Original CPanel::OnCommand handles kParentFolderID and
+calls OpenParentFolder. Native toolbar sent WM_COMMAND to its Rebar parent;
+Rebar only forwarded WM_NOTIFY. Shared Rebar now forwards both messages without
+changing command parameters. New actual-input parent-navigation regression is
+building/running. This is another message-routing defect, not a disabled action.
+
+## Options tab switching accumulates height (reproduced, not fixed yet)
+
+Generic SDL input harness can now select a named native window and dump geometry.
+Actual Options tab clicks reproduced size growth in /tmp/7zip-sheet-repro.log.
+Expanded pages use root height minus 68, but sheet_activate checks page height
+plus 78 and grows root again on revisit. Fix this common content-bounds mismatch
+after verifying the higher-priority Up button. It does not yet explain the user's
+separate main-window resize/move jerk; do not claim both resolved by this fix.
+
+## Archive-Up test initially did not establish its starting state
+
+Passing an archive-internal directory as the initial command-line path started
+at the virtual root, so the first archive-Up failure was not evidence about Up.
+Changed the scenario to start at the ZIP, navigate its internal path through
+actual address SDL input, and assert that precondition before clicking Up.
+Both internal-parent navigation and leaving archive root then passed. Ordinary
+Unicode directory parent also passes. Keep precondition checks in UI tests.
+
+## ListView activation notifications missing for mouse and Enter
+
+Original PanelListNotify.cpp uses LVN_ITEMACTIVATE when the reported Common
+Controls version supports it; NM_DBLCLK/NM_RETURN are only the legacy fallback.
+Runtime emitted NM_DBLCLK alone and only LVN_KEYDOWN for Enter. Actual SDL
+folder double-click failed before the fix. Emitting LVN_ITEMACTIVATE alongside
+legacy NM_DBLCLK made double-click pass, then the expanded Enter case reproduced
+the same omission for keyboard activation. Added NM_RETURN/LVN_ITEMACTIVATE for
+valid focused-row Enter. Build and complete suite are running. Single-click
+activation mode still needs its own settings/button/persistence test.
+
+## Single-click test could not leave a closed test target
+
+After adding the required ListView release activation, the settings test still
+failed. API trace confirmed the checkbox/OK applied extended style 0x58 (including
+LVS_EX_ONECLICKACTIVATE), but no later click reached the list. The diagnostic
+script was still targeting the now-closed Options native window and refused to
+process its next WINDOW directive. Let WINDOW retargeting run with a temporary
+native fallback when the prior target has closed; do not dispatch other input
+to that fallback. This test-driver fix is rebuilding; verify checkbox/OK plus
+activation and a restart with the saved preference before marking the case done.
+
+Single-click UI and persistence scenario now passes after the test-target fix:
+real Options checkbox/OK applies ONECLICKACTIVATE, one mouse click opens the
+folder, and another process with the same isolated profile retains the mode.
+Mouse double-click and Enter activation both pass. Latest full suite has 15
+groups (inspect /tmp/7zip-ctest.log for final timing/status).
+
+## Next P0: right-click and rubber-band selection
+
+User explicitly requires every original 7zFM function/button per TASK.md,
+including list mouse selection rectangle and original context menus. Current
+native ListView has no right-button implementation or empty-space drag selection.
+New RIGHTCLICK diagnostic SDL events and `tools/test_context_input.py` are being
+built to reproduce opening the original menu and executing its Properties item.
+Do not implement an independent replacement context menu. List right-button-up
+must generate NM_RCLICK and WM_CONTEXTMENU with the correct source handle and
+screen coordinates, after standard right-click selection behavior. Rubber-band
+selection, Ctrl/Shift, autoscroll and capture cancellation remain unimplemented.
+
+## Marquee test initially allowed a false positive
+
+The first drag test selected zero rows, but original Copy's fallback still
+copied all fixture files, so an all-files destination check passed. Strengthened
+it to drag from blank space beside the first row and intersect exactly two of
+four files; this failed before implementation. The runtime now captures an
+empty-space drag, paints a dotted rectangle, computes intersecting rows, emits
+item-state notifications, and releases on mouse-up/Escape/capture change. The
+strict subset Copy byte test passes. Ctrl/Shift combination, capture-loss and
+stationary-edge autoscroll require further tests; do not mark full marquee
+semantics VERIFIED from this one scenario. No original file logic was bypassed.
+
+## Shift range selection discarded the focused ListView row
+
+Actual Ctrl-click selected exact files 0 and 2, but selecting a Shift range and
+then pressing Down did not focus/select file 3. native_list_select cleared the
+FOCUSED bit on every row in its range branch and kept selected as the old anchor.
+Separate selection_anchor from the current focused index, preserve the anchor
+for Shift, and set exactly the clicked row's FOCUSED bit. The expanded regression
+checks Ctrl subset, Shift range followed by Down, and Escape restoring pre-drag
+selection, each by original Copy output bytes. Build/regression are running.
+
+Shift focus and Escape restoration now pass with exact Copy effects. Latest
+18-group suite passed (46.25 s). Multi-selection context Delete also preserves
+the exact two selected payloads and original restore paths in temporary Trash.
+The first Trash assertion incorrectly assumed files retain their original names;
+the native Trash deliberately makes unique names, so the corrected test resolves
+each .trashinfo Path and matching payload, which verifies recoverability.
+
+Options growth fix now uses the same 68-pixel content reservation for activation
+and expansion. Actual pre-fix SDL tab test grew 490x559 to 490x569. Rebuild and
+geometry regression are running; main-window resize movement remains unresolved.
+
+Options geometry fix verified: four actual SDL tab snapshots have identical
+position/size. Full 19-group suite passed (49.05 s). This fixes tab-driven growth,
+not the reported resize/move jerk. Next use isolated headless KWin/Wayland to
+exercise compositor-driven geometry, with private runtime/config/data/DBus.
+
+## Editor browse selection was not persisted
+
+All three original Editor-page browse buttons selected a Unicode file and
+updated the field, but reopening Options lost it. CEditPage records WasChanged
+only on EN_CHANGE. SetWindowTextW bypassed the Edit procedure and WM_SETTEXT did
+not emit parent notifications. Route Edit SetWindowTextW through the original
+subclass/WM_SETTEXT and emit EN_UPDATE then EN_CHANGE synchronously, preserving
+programmatic edit_modified reset. All three browse/OK/restart scenarios pass;
+latest 20-group CTest run pending/final log must be checked.
+
+## New user reports: sticky resize cursor and missing Properties values
+
+Do not lose these under the full-scope request. Original main window uses a
+SIZEWE class cursor for the splitter; builtin controls currently do not handle
+WM_SETCURSOR to restore arrow/I-beam, so a move off the splitter can retain it.
+New cursor system-ID snapshots and a real SDL-motion regression are being built.
+Properties uses ListView_SetColumnWidthAuto on both columns; native LVM_SETCOLUMNWIDTH
+stores LPARAM literally, including the special low-word negative autosize values.
+It also paints a header despite LVS_NOCOLUMNHEADER. New actual Info-click test
+checks usable column widths and real Unicode filename values. Build/repro is
+running; do not claim either defect fixed yet.
+
+## Extraction cannot create Unix symbolic links (current critical work)
+
+User's tar extraction screenshot reports Cannot create symbolic link. Independent
+`tools/test_symlinks.py` reproduces on app/google-chrome -> chrome plus directory,
+dangling and Unicode links. Original Windows/FileLink.cpp creates an empty
+placeholder then FSCTL_SET_REPARSE_POINT via DeviceIoControl. NativeMisc returns
+unsupported for all DeviceIoControl operations. Fix required in native file
+adapter (bounded LE reparse decoding + native symlink), with file-handle path
+metadata, no /proc dependence and no Wine. Preserve dangling link handle behavior,
+link timestamps and avoid chmod following symlinks. Windows FileDir.cpp currently
+strips Unix-mode bits under _WIN32, so native POSIX must retain them for executable
+tar files; do not silently lose executable bits. No archive algorithm changes.
+
+## About missing logo/buttons (diagnosed; NOT FIXED)
+
+Actual hidden tree: both buttons exist at 132,221 (OK) and 24,221 (website), but
+STATIC resource #100 is incorrectly 800x600 and covers them. ICON dialog resource
+initial width/height zero is being converted by generic CreateWindowEx to the
+main-window default size. STATIC SS_ICON has no resource-image implementation.
+Embedded 7zipLogo.ico has one natural 110x63 image. Need preserve child zero-size,
+load SS_ICON/SS_BITMAP resources, use their natural control size as appropriate,
+paint the real image and test actual website/OK clicks with a recording opener.
+Do not recreate the logo or add external resources.dll.
+
+## Latest additional user findings, all still in full TASK scope
+
+- Missing toolbar hover frame/pressed state/tooltips.
+- Address ComboBoxEx drop arrow does not show original path/tree list.
+- Status-bar additional panes remain blank (native SB_SETTEXT parts not stored).
+- File Properties currently uses original internal list fallback, whereas stock
+  invokes the shell General Properties dialog; user explicitly rejects mismatch.
+- Wrong/missing file-type icons and toolbar/text geometry relative to stock.
+- All original functions/buttons, right-click and selection are required; no
+  reduced-scope completion claim is allowed.
+
+Symlink adapter first run restored all link types/targets and bytes, but a new
+executable-mode assertion failed. Preserving attributes only in FileDir.cpp was
+insufficient: Z7_TRACE showed SetFileAttributesW receives 0x20 for regular tar
+files. Expanded source trace found CProcessedFileInfo::SetFromPosixAttrib strips
+all permission bits under _WIN32 before the adapter sees them. Native POSIX must
+use its existing Unix branch. That branch references FILE_ATTRIBUTE_UNIX_EXTENSION,
+which was only declared for non-Windows headers, causing 24 compile errors on
+the first rebuild. Added the same format marker for Z7_NATIVE_POSIX in 7zTypes.h;
+a full dependent rebuild is now running. Do not run/claim tests from stale binaries
+if this build fails. FileDir.cpp/header original read-only modes are preserved
+around edits; both are owned by the workspace user. No new user-data access.
+
+Unix metadata follow-up passed: preserving mode in SetFromPosixAttrib and
+FileDir fixes executable tar files. Repeated extraction then exposed Windows
+RemoveDirectoryW on a directory symlink calling POSIX rmdir; native adapter now
+unlinks the link entry without traversing its target. Strict tests pass for
+file/directory/dangling/Unicode symlinks, a real hard link, executable mode,
+repeated extraction, and gzip/xz/zstd outer layers. Full 23-group suite passed.
+DeviceIoControl implements GET/SET reparse only, not general NT device controls.
+Handle-path tracking is native, mutex-protected, and does not use /proc.
+Further archive creation/link metadata API coverage is still incomplete.
+
+About fix passed: embedded original logo is 110x63, a pixel check confirms its
+image, website click launches a recording test opener, actual OK click closes
+the dialog. Child zero-size is preserved; STATIC loads/paints icon/bitmap resources
+instead of a #ID string. The huge accidental image rectangle no longer covers
+existing buttons. Full 24-group suite passed (57.47 s).
+
+Properties autosize and cursor fixes passed before this: column widths are real
+content widths, real filename values are present; list row geometry respects
+NOCOLUMNHEADER and uses DPI row metrics. The original internal two-column dialog
+explicitly clears NOCOLUMNHEADER, so its empty header remains intentional for
+that internal dialog. It still does not match the stock shell General Properties
+UI. Sticky cursor regression passed splitter -> list arrow -> Edit I-beam -> list.
+
+## About date request (2026-11-29)
+
+No failed attempts. About now uses a generated build-only date header instead
+of MY_DATE; upstream release metadata is preserved. Generator honors UTC
+SOURCE_DATE_EPOCH, rejects invalid values, and avoids rewriting unchanged output.
+Successful Linux rebuild and focused generator/actual-SDL-About tests (2/2).
+Windows build-time wiring has no new build/runtime evidence.
+
+## General properties / confirmations / CI preparation (2026-11-29)
+
+First General template used ID 2900, colliding with About. The actual hidden
+window tree exposed an About page instead of General; moved all new IDs to
+39000+. First etched-line compile used a misspelled sys_color; corrected to
+existing syscolor. No tests were run from the failed binary.
+Property regression initially expected the wrong fixture byte count and used
+<180 instead of the actual system shadow value 180; verified dump/pixel values
+before correcting assertions. Actual rename then exposed missing TranslateMessage
+in native modal loops (Ctrl+A was ignored); shared key translation now fixes it.
+Properties and persisted view-choice scenarios all pass.
+
+New Cairo MessageBox exposed tests that assumed dummy auto-dismissal of original
+worker completion messages. Both UI-launched Test and direct worker Test need an
+explicit test response; archive tests now provide IDOK for completion and retain
+independent archive/byte checks. Full suite 28/28 passed after this test update.
+Ukrainian deletion test initially clicked the English toolbar x-coordinate and
+opened Copy because localized buttons are wider; it now uses actual Delete key
+and mouse Yes, with localized caption and Trash byte/metadata assertions.
+
+Reference attempt first lacked GPU access in sandbox, then Wine refused to make
+a prefix directly under unowned /tmp. Created owned private prefix and ran with
+approved isolated compositor access; reference assertions passed. No real desktop.
+
+Initial Mach-O COMDAT removal left double commas on global attributes; actual
+Clang Mach-O compile diagnosed the syntax, regex now removes the separator too.
+An x86_64 Mach-O About object compiles; full macOS runtime is still untested.

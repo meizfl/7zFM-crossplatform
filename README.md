@@ -1,0 +1,54 @@
+# 7-Zip File Manager — SDL3/Cairo port in development
+
+The goal and completion criteria are in `TASK.md`. This is **not yet a complete
+or architecture-independent port**. Read `PARITY.md`, `PLATFORM_SUPPORT.md`, and
+`FAILED_APPROACHES.md` for actual evidence and known defects.
+
+The current bootstrap compiles original 7zFM/7zG/codec sources to native Linux
+code and adapts Win32 messages/controls to SDL3/Cairo. 7zFM starts a separate 7zG;
+resources are embedded, so no resources.dll is needed. Wine/Qt are not runtime
+dependencies. The current Windows target still uses original Win32 and the IR
+bridge still depends on guest layouts: both must change under TASK.md.
+
+## Build the current Linux bootstrap
+
+Dependencies: CMake, Python 3, Clang/LLVM, MinGW-w64 headers and resource tools,
+pkg-config, SDL3 >= 3.2, Cairo/FreeType, C++ toolchain. Current tests also use zstd
+to generate an independent tar.zst fixture. An installed 7z/7zz can validate output.
+
+```
+cmake -S . -B build/linux -DZ7_GUI_JOBS=4
+cmake --build build/linux -j4
+ctest --test-dir build/linux --output-on-failure
+```
+
+The About dialog displays the build date (`YYYY-MM-DD`, UTC). Set
+`SOURCE_DATE_EPOCH` in the build environment to use a reproducible timestamp;
+the upstream release date remains unchanged in version metadata.
+
+Do not run tests after a failed build. See `DOC/Building-GUI.txt` for the existing
+bootstrap packaging details; the platform matrix takes precedence over claims
+of portability. Native UI tests are invisible and use isolated temporary data.
+
+Original translations are under `CPP/7zip/UI/Lang` (92 files), and local original
+help under `CPP/7zip/UI/Help`, extracted from the user's stock installation for
+testing/packaging. Third-party runtime/resource notices are under
+`CPP/Windows/SDL/Winbox/NOTICE` and `CPP/Windows/SDL/Resources/NOTICE.txt`.
+
+## Real Linux file-dialog test (invisible)
+
+The default CTest suite drives SDL input using the dummy backend and controlled
+file-dialog results. To exercise actual Zenity, install gamescope, Zenity,
+X11/XTest development files, and use a **private headless compositor**:
+
+```
+cc tools/picker_x11_input.c -o /tmp/7zip-picker-input $(pkg-config --cflags --libs x11 xtst)
+env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=disabled: \
+  gamescope --backend headless -W 1024 -H 768 -- \
+  env Z7_PRIVATE_DISPLAY=1 python3 tools/test_native_picker.py \
+  --bin-dir build/linux --input-helper /tmp/7zip-picker-input
+```
+
+This separate test uses temporary files/profiles, a real Zenity chooser, and
+XTest input to choose a ZIP and cancel. Do not set Z7_PRIVATE_DISPLAY against an
+existing desktop display. It does not verify Wayland portals or other OS pickers.

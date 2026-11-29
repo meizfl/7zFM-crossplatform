@@ -1,0 +1,6 @@
+Compatibility runtime adapted from meizfl/winbox-recom (GPL-3.0).
+Source: https://github.com/meizfl/winbox-recom
+The source-level 7-Zip port replaces guest address translation with native
+pointers and calls compiled C++ callbacks directly. No WinBox executable,
+generated WinBox machine code, router settings or proprietary assets are used.
+See LICENSE and vendor/README.md for licenses.

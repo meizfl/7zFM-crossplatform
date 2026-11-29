@@ -1,0 +1,85 @@
+Original 7-Zip GUI: native SDL3/Cairo port
+=======================================
+
+Build on Linux
+--------------
+Dependencies: CMake >= 3.20, Python 3, Clang/LLVM, MinGW-w64 headers and
+binutils (x86_64-w64-mingw32-windres and ld), pkg-config, SDL3 >= 3.2,
+Cairo with FreeType support, FreeType and a C++ toolchain.
+
+  cmake -S . -B build/linux -DZ7_GUI_JOBS=4
+  cmake --build build/linux -j4
+  ctest --test-dir build/linux --output-on-failure
+
+Run build/linux/7zFM. Keep these adjacent:
+  7zFM, 7zG, 7z.so, 7z-ui.ttf, 7z-uib.ttf
+
+Original resources are embedded in both executables. No external resources.dll
+is required or installed. Resource data is never executed as Windows code. Neither Wine nor Qt is used at runtime. 7zFM launches
+the separate native 7zG process with the original command-line and named
+mapping/event protocol. Archive operations use the original native codec
+library. The UI, menu resources, dialog templates and their C++ handlers are
+from the original sources.
+
+Window decorations are provided by SDL/the system window manager. The client
+area uses Cairo and a source-level implementation of the Win32 common controls.
+An installed Tahoma font is used when available, with the included free Wine
+Tahoma as fallback. Different fonts can produce different glyphs.
+Text uses Cairo grayscale antialiasing with hinted metrics; icon bitmaps and
+control borders retain their original pixel geometry.
+
+Settings are stored in the per-user native profile, through the original
+registry API contracts; Z7_PROFILE overrides the profile directory. Paths on
+POSIX remain POSIX paths. The file manager does not create a synthetic Z: drive.
+
+Install or make a portable folder
+---------------------------------
+  cmake --install build/linux --prefix /path/to/portable-folder
+
+The runnable files are in portable-folder/bin. They may be moved together.
+System SDL3/Cairo/FreeType libraries are still required. This is not a completely
+self-contained static distribution.
+
+Windows
+-------
+Use an ordinary Windows CMake toolchain, or cross-compile with MinGW on Linux:
+
+  cmake -S . -B build/windows -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake
+  cmake --build build/windows -j4
+
+Outputs: 7zFM.exe, 7zG.exe, 7z.dll. Windows uses the original Win32 implementation.
+
+macOS
+-----
+The POSIX bridge includes macOS executable-path and memory-information support,
+.dylib linkage and native SDL window decorations. Supply Clang, SDL3, Cairo,
+FreeType, pkg-config, Python, CMake and MinGW resource tools/headers, then use
+CMake as above. Z7_MINGW_INCLUDE can identify the headers explicitly.
+This target has not been compiled or run on a Mac in the current environment.
+It must not be described as verified or fully supported yet.
+
+Invisible verification
+----------------------
+All automated GUI tests explicitly use SDL_VIDEO_DRIVER=dummy. No windows are
+shown on the user's desktop. Archive tests drive original dialog handlers,
+verify that 7zFM starts a separate 7zG, create/extract Unicode file names and
+compare file contents. ZIP, encrypted 7z, tar.gz and tar.zst are also tested
+through 7zG. The tar.zst fixture requires the independent zstd command, because
+this source distribution includes the zstd decoder without the optional encoder. An installed 7z/7zz additionally validates the generated archives.
+
+  python3 tools/test_native_gui.py --bin-dir build/linux
+
+--smoke-ms N and --screenshot /absolute/file.png are native test switches. They
+capture the client area and close the app through WM_CLOSE. Z7_TEST_* environment
+variables are explicit test hooks, not normal application settings.
+
+Port status
+-----------
+This is an evolving native compatibility port, not 100% functional parity.
+The automated checks cover only their named scenarios. Untested operations,
+Windows shell integration, drag-and-drop, accessibility, every options page,
+common-control modes, all archive formats and every error/password flow still
+require verification and, where necessary, further implementation. Unsupported
+Win32 APIs are reported explicitly instead of silently succeeding.
+
+Third-party notices are in CPP/Windows/SDL/Winbox/NOTICE and Resources/NOTICE.txt.

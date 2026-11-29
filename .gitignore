@@ -1,0 +1,10 @@
+/build/
+/dist/
+__pycache__/
+*.pyc
+*.core
+core
+.DS_Store
+.codex/
+.agents/
+.aws/
