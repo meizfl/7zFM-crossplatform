@@ -79,7 +79,9 @@ embedded.write_text('#include <stddef.h>\nconst unsigned char z7_resources[] = {
 static_runtime=os.environ.get('Z7_STATIC_RUNTIME')=='1'
 flags=subprocess.check_output(['pkg-config',*(['--static'] if static_runtime else []),'--cflags','--libs','sdl3','cairo','cairo-ft','freetype2'],text=True).split()
 if static_runtime:flags+=['-static']
-if platform.system()=='Darwin':flags+=['-Werror=unguarded-availability-new']
+if platform.system()=='Darwin':
+ flags+=['-Werror=unguarded-availability-new']
+ if os.environ.get('Z7_MACOS_DEPS'):flags+=['-Wl,-rpath,'+str(Path(os.environ['Z7_MACOS_DEPS'])/'lib')]
 vendor=ROOT/'CPP/Windows/SDL/Winbox'
 sources=[embedded,lookup,ROOT/'CPP/Windows/SDL/NativeBridge.c']+[vendor/(name+'.c') for name in ['host','ui','threads','process','network','crt','wallpaper_image']]
 payload_object=None

@@ -25,7 +25,9 @@ def bundle_libraries(executables,destination,mac):
                 if Path(item).name==binary.name:continue
                 if item.startswith('@'):
                     prefix=Path(run('brew','--prefix').strip())
-                    candidates=[binary.parent/Path(item).name,prefix/'lib'/Path(item).name]
+                    candidates=[binary.parent/Path(item).name]
+                    if os.environ.get('Z7_MACOS_DEPS'):candidates.append(Path(os.environ['Z7_MACOS_DEPS'])/'lib'/Path(item).name)
+                    candidates.append(prefix/'lib'/Path(item).name)
                     resolved=next((x for x in candidates if x.is_file()),None)
                     if resolved is None:raise RuntimeError('Cannot resolve Mach-O dependency '+item)
                 else:resolved=Path(item)
@@ -43,6 +45,14 @@ def bundle_libraries(executables,destination,mac):
         for binary,links in edges.items():
             for old,name in links:subprocess.run(['install_name_tool','-change',old,'@rpath/'+name,str(binary)],check=True)
             if binary.parent==destination:subprocess.run(['install_name_tool','-id','@rpath/'+binary.name,str(binary)],check=True)
+        # Do not let the packaged smoke test accidentally load build-tree libs.
+        for binary in edges:
+            loads=run('otool','-l',binary)
+            for command in re.split(r'Load command \d+',loads):
+                if 'cmd LC_RPATH' in command:
+                    match=re.search(r'\bpath (.*?) \(offset',command)
+                    if match and not match.group(1).startswith('@'):
+                        subprocess.run(['install_name_tool','-delete_rpath',match.group(1),str(binary)],check=True)
         for binary in executables[:2]:subprocess.run(['install_name_tool','-add_rpath','@executable_path/../Frameworks',str(binary)],check=True)
         for binary in [*destination.glob('*.dylib'),*executables]:subprocess.run(['codesign','--force','--sign','-',str(binary)],check=True)
 

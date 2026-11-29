@@ -528,3 +528,9 @@ SDL-build for part of SDL because its source-group prefix test is textual;
 CMake rejects generated SDL_revision.h as outside the source tree. Use a build
 directory named sdl-output (not beginning with SDL) rather than patching SDL or
 suppressing the error. The deployment/API and packaged Mach-O checks stay enabled.
+
+Source-built macOS CMake libraries use @rpath install IDs, unlike the absolute
+Homebrew IDs. The developer binaries need the source dependency prefix as a
+runpath; the bundler must resolve @rpath against that prefix. Packaging removes
+absolute build runpaths before smoke tests, so a runner's existing build tree
+cannot mask a missing app dependency. Final bundle uses its own Frameworks path.
