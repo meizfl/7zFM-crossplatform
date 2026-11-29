@@ -31,7 +31,7 @@ Libs: -lz
 Cflags:
 PC
 fetch png https://codeload.github.com/pnggroup/libpng/tar.gz/refs/tags/v1.6.47 631a4c58ea6c10c81f160c4b21fa8495b715d251698ebc2552077e8450f30454
-cmake -S "$sources/png" -B "$sources/png-build" -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DPNG_STATIC=OFF
+cmake -S "$sources/png" -B "$sources/png-build" -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DPNG_STATIC=OFF -DPNG_FRAMEWORK=OFF
 cmake --build "$sources/png-build" --parallel 3
 cmake --install "$sources/png-build"
 fetch freetype https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289

@@ -534,3 +534,10 @@ Homebrew IDs. The developer binaries need the source dependency prefix as a
 runpath; the bundler must resolve @rpath against that prefix. Packaging removes
 absolute build runpaths before smoke tests, so a runner's existing build tree
 cannot mask a missing app dependency. Final bundle uses its own Frameworks path.
+
+Run 46259553384 ARM64 passes Sierra fallback and all 26 GUI tests, then packaging
+finds @rpath/png.framework/Versions/1.6.47/png. Inspection of pinned libpng's
+CMakeLists confirms PNG_FRAMEWORK defaults ON on Apple; the packager deliberately
+handles dylib dependencies, not arbitrary framework layouts. Set the supported
+PNG_FRAMEWORK=OFF option while retaining PNG_SHARED=ON; this preserves PNG APIs
+and yields the normal dylib format consumed by the existing dependency bundler.
