@@ -11,13 +11,37 @@ concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  linux-musl:
+    name: linux-x86_64-musl-static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build and test one static musl ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          epoch=$(git show -s --format=%ct HEAD)
+          docker run --rm -e SOURCE_DATE_EPOCH="$epoch" -v "$GITHUB_WORKSPACE:/src" -w /src alpine:3.22 sh tools/ci_linux_musl.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: 7zFM-linux-x86_64-musl
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: logs-linux-musl
+          path: |
+            build/ci/Testing/Temporary/
+            build/ci/native/manifest.json
+            build/ci/native/worker/manifest.json
   posix:
     name: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, target: linux-x86_64}
           - {runner: macos-15-intel, target: macos-x86_64}
           - {runner: macos-15, target: macos-arm64}
     runs-on: ${{ matrix.runner }}
@@ -27,25 +51,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build clang llvm mingw-w64 pkg-config libcairo2-dev libfreetype-dev zstd p7zip-full libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev
-          git clone --depth 1 --branch release-3.4.20 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
-          test "$(git -C "$RUNNER_TEMP/SDL" rev-parse HEAD)" = f00dc919ca35b9756316e86c4777392de442f9b2
-          cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF
-          cmake --build "$RUNNER_TEMP/SDL-build" --parallel 4
-          cmake --install "$RUNNER_TEMP/SDL-build"
-          echo "$RUNNER_TEMP/sdl/lib" | sudo tee /etc/ld.so.conf.d/7zip-sdl.conf
-          sudo ldconfig
-          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/sdl/lib/pkgconfig" >> "$GITHUB_ENV"
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: |
           brew install llvm mingw-w64 pkgconf sdl3 cairo freetype ninja zstd sevenzip
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-          sdk="$(find "$(brew --prefix mingw-w64)" -path '*/include/windows.h' -print -quit)"
+          sdk="$(find -L "$(brew --prefix mingw-w64)" -path '*/include/windows.h' -print -quit)"
           test -n "$sdk"
           echo "Z7_MINGW_INCLUDE=${sdk%/windows.h}" >> "$GITHUB_ENV"
           echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
@@ -94,9 +105,11 @@ jobs:
           install: >-
             mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja mingw-w64-x86_64-python
+            git mingw-w64-x86_64-nsis
       - name: Build Windows x86_64
         shell: msys2 {0}
         run: |
+          set -euo pipefail
           export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS='-static -static-libgcc -static-libstdc++' -DCMAKE_SHARED_LINKER_FLAGS='-static-libgcc -static-libstdc++'
           cmake --build build/ci --parallel 4
@@ -109,7 +122,7 @@ jobs:
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [posix, windows]
+    needs: [linux-musl, posix, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

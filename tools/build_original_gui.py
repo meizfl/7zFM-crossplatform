@@ -65,7 +65,7 @@ def run(command):
         raise RuntimeError(p.stdout)
     return p.stdout
 
-def compile_source(source, out, overlay, clang, sdk):
+def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False):
     name = str(source.relative_to(ROOT)).replace('/', '__')
     ir = out / (name + '.ll')
     obj = out / (name + '.o')
@@ -76,6 +76,8 @@ def compile_source(source, out, overlay, clang, sdk):
              '-DUNICODE', '-D_UNICODE', '-DZ7_LANG', '-DZ7_EXTERNAL_CODECS', '-DZ7_NATIVE_POSIX',
              '-DZ7_DEVICE_FILE', '-O1', '-Wno-nonportable-include-path',
              '-Wno-pragma-pack', '-S', '-emit-llvm', '-MMD', '-MF', str(dep)]
+    if builtin_codecs:
+        flags.remove('-DZ7_EXTERNAL_CODECS')
     if source.name == 'AboutDialog.cpp':
         flags += ['-I' + str(out)]
     if source.suffix == '.cpp':
@@ -138,9 +140,10 @@ def main():
         return 0
     write_header(out / "7zBuildDate.h")
     selected = sources(args.bundle)
-    manifest = {'sources': [str(p.relative_to(ROOT)) for p in selected], 'objects': [], 'failures': {}}
+    builtin_codecs = os.environ.get('Z7_BUILTIN_CODECS') == '1'
+    manifest = {'builtin_codecs': builtin_codecs, 'sources': [str(p.relative_to(ROOT)) for p in selected], 'objects': [], 'failures': {}}
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(compile_source, p, out, overlay, clang, args.sdk): p for p in selected}
+        futures = {pool.submit(compile_source, p, out, overlay, clang, args.sdk, builtin_codecs): p for p in selected}
         for count, future in enumerate(as_completed(futures), 1):
             source = str(futures[future].relative_to(ROOT))
             try:

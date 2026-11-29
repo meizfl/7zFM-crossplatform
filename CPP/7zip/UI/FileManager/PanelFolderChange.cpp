@@ -610,7 +610,11 @@ void CPanel::AddComboBoxItem(const UString &name, int iconIndex, unsigned indent
     item.mask |= (CBEIF_IMAGE | CBEIF_SELECTEDIMAGE);
   item.iItem = -1;
   item.iIndent = (int)indent;
-  item.pszText = name.Ptr_non_const();
+  UString displayName = name;
+  #ifdef Z7_NATIVE_POSIX
+  if (displayName.IsEmpty()) displayName = "/";
+  #endif
+  item.pszText = displayName.Ptr_non_const();
   _headerComboBox.InsertItem(&item);
   
   #endif

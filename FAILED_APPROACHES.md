@@ -423,3 +423,47 @@ approved isolated compositor access; reference assertions passed. No real deskto
 Initial Mach-O COMDAT removal left double commas on global attributes; actual
 Clang Mach-O compile diagnosed the syntax, regex now removes the separator too.
 An x86_64 Mach-O About object compiles; full macOS runtime is still untested.
+
+## Address popup and first Actions run
+
+Address popup passes initial actual SDL arrow/Escape/mouse/keyboard parent tests.
+A hidden capture exposed empty labels for the POSIX root because original Win32
+code strips a final path separator; display-only empty root labels now become /.
+Original path selection still goes through CBN_SELENDOK and BindToPathAndRefresh.
+
+First Actions run 46209347462 failed on dependency setup, not successful builds:
+Linux SDL requires XTest development files; Windows MSYS2 lacked git so an empty
+SOURCE_DATE_EPOCH failed validation; Homebrew SDK search did not follow symlinks.
+GitHub connector reads work, writes return 403; existing SSH keys work when the
+GitHub host key is validated from official documentation. Published initial
+source+workflow commit 2045ab9 via SSH, preserving the initial LICENSE commit.
+User subsequently requires a single static musl ELF on Linux, one portable EXE
+on Windows and .app on macOS. AppImage is explicitly rejected. Work is ongoing.
+
+## Static Linux ELF / second arrow click
+
+Second address-arrow press closed on mouse-down, then reopened on the same
+mouse-up. Suppressing that release passes actual SDL open/close/reopen and
+parent navigation tests. A first broad SDL_GetMouseState suppression was removed
+because it could suppress a later unrelated arrow click after outside dismissal.
+
+Builtin-codec linking initially combined external-codec objects with a GUI built
+without Z7_EXTERNAL_CODECS. Linker traces showed RegisterArc/GUID duplication and
+missing CExternalCodecs functions. All bundles now use the same builtin setting;
+DLL-only ArchiveExports/DllExports2/CodecExports are excluded from the GUI link,
+and shared source objects are deduplicated. Archive roundtrips pass on glibc.
+
+Actual Alpine static linking exposed absent X11 .a files and GCC LTO objects in
+Alpine Cairo. GCC is used only as native link driver for those archives. Alpine
+provides libXi/libXext static packages but not libXau/libXrandr/libXScrnSaver;
+matching official X.Org releases are built statically instead. These failures
+are build diagnostics, not successful static-platform evidence. Temporary
+containers exhausted /tmp quota; removed only named, stopped task containers,
+retaining the toolchain image and all host source/build files.
+
+Musl ELF first linked successfully with no PT_INTERP/DT_NEEDED, but isolated
+startup crashed before the main window log. GDB showed ui_api CreateWindowExW
+logging its old `title` pointer after original WM_CREATE had replaced/freed it.
+Musl unmapped that allocation; glibc had masked the use-after-free. Logging now
+reads current window-owned strings and checks that WM_CREATE did not destroy
+the window. Rebuild and actual standalone tests are required before publication.

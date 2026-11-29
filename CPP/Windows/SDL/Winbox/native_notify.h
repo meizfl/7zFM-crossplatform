@@ -4,6 +4,7 @@
 #include <stddef.h>
 /* Native in-memory message contracts, distinct from serialized LE resources. */
 typedef struct {uintptr_t sender,id;uint32_t code;} NativeNotifyHeader;
+typedef struct {uint32_t mask;intptr_t item;uint16_t *text;int32_t text_max,image,selected_image,overlay,indent;uintptr_t parameter;} NativeComboBoxExItem;
 typedef struct {NativeNotifyHeader header;int32_t changed,selection;uint16_t text[260];int32_t reason;} NativeComboEndEdit;
 typedef struct {int32_t x,y;} NativeNotifyPoint;
 typedef struct {NativeNotifyHeader header;int32_t item,subitem;uint32_t new_state,old_state,changed;NativeNotifyPoint action;uintptr_t parameter;uint32_t key_flags;} NativeListViewNotify;

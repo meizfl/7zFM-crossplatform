@@ -49,6 +49,14 @@ def bundle_libraries(executables,destination,mac):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--bin-dir',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--target',choices=['linux-x86_64','windows-x86_64','macos-x86_64','macos-arm64'],required=True);a=p.parse_args()
     a.bin_dir=a.bin_dir.resolve();a.output=a.output.resolve();a.output.mkdir(parents=True,exist_ok=True)
+    if a.target.startswith('linux'):
+        binary=a.bin_dir/'7zFM'
+        for option,forbidden in [('-l','INTERP'),('-d','(NEEDED)')]:
+            if forbidden in run('readelf',option,binary):raise RuntimeError('Linux release requires a genuinely static musl ELF')
+        output=a.output/'7zFM-linux-x86_64';copy(binary,output);output.chmod(0o755)
+        subprocess.run([os.sys.executable,str(ROOT/'tools/test_standalone.py'),'--binary',str(output)],check=True)
+        (a.output/(output.name+'.sha256')).write_text(hashlib.sha256(output.read_bytes()).hexdigest()+'  '+output.name+'\n')
+        print(output);return
     windows=a.target.startswith('windows');mac=a.target.startswith('macos');name='7zFM-'+a.target
     with tempfile.TemporaryDirectory(prefix='7zip-package-') as tmp:
         package=Path(tmp)/name;package.mkdir();app=package/'7-Zip.app' if mac else None
@@ -81,9 +89,10 @@ def main():
             subprocess.run([str(bindir/'7zFM'),str(Path(tmp)),'--smoke-ms','250'],env=env,check=True,timeout=15)
         archive=a.output/(name+('.zip' if windows else '.tar.gz'))
         if windows:
-            with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as out:
-                for file in package.rglob('*'):
-                    if file.is_file():out.write(file,file.relative_to(package.parent))
+            archive=a.output/(name+'.exe')
+            nsis=Path(tmp)/'portable.nsi'
+            nsis.write_text('\n'.join(['Unicode true', '!include "FileFunc.nsh"', 'Name "7-Zip File Manager"', 'Icon "'+(ROOT/'CPP/7zip/UI/FileManager/FM.ico').as_posix()+'"', 'OutFile "'+archive.as_posix()+'"', 'RequestExecutionLevel user', 'SilentInstall silent', 'AutoCloseWindow true', 'Section', 'InitPluginsDir', 'SetOutPath "$PLUGINSDIR"', 'File /r "'+package.as_posix()+'/*"', '${GetParameters} $R0', 'ExecWait \'"$PLUGINSDIR\\7zFM.exe" $R0\' $R1', 'SetErrorLevel $R1', 'SectionEnd', '']))
+            subprocess.run(['makensis','/V2',str(nsis)],check=True)
         else:
             with tarfile.open(archive,'w:gz') as out:out.add(package,arcname=name)
         (a.output/(archive.name+'.sha256')).write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+'  '+archive.name+'\n')

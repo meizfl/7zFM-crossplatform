@@ -34,6 +34,7 @@ typedef struct { int used,type,metric_valid,cursor_shared;unsigned cursor_system
 typedef struct { int used;uint64_t zorder,hwnd,proc,parent,native_parent,class_cursor,style,exstyle,menu,instance,userdata,extra[32];
     void *sheet;uint64_t dialog_callback;int dialog_done;int message_box,messagebox_default,messagebox_escape;unsigned messagebox_icon;int64_t dialog_result;void *control;int x,y,w,h,visible,paint_pending,painting,resize_pending,selection_start,selection_end,edit_modified,edit_scroll,destroying,frame_dirty,native_popup;unsigned class_style;uint32_t opening_buttons;uint64_t last_present;char *title,*class_name;SDL_Window *native;cairo_surface_t *surface,*frame;
 } Window;
+static int native_combo_dropdown(CPU *,Window *);
 typedef struct DCState { uint64_t font,brush,pen,bitmap;uint32_t text,bg;int bgmode,x,y;cairo_t *cr;cairo_surface_t *surface;struct DCState *next; } DCState;
 typedef struct { int used;uint64_t window,font,brush,pen,bitmap;uint32_t text,bg;int bgmode,x,y,save_depth;
     cairo_t *cr;cairo_surface_t *surface;DCState *saved; } DC;
@@ -186,6 +187,7 @@ static uint64_t edit_proc(CPU *c,Window *w,uint32_t msg,uint64_t wp,uint64_t lp)
     if(msg==0x201){uint64_t focus[]={w->hwnd};native_ui_call(c,"SetFocus",focus,1);int cursor=native_edit_hit(w,(int16_t)lp);if(!(wp&4))w->selection_start=cursor;w->selection_end=cursor;native_edit_caret(c,w);enqueue(w->hwnd,0xf,0,0);request_present(w);return 0;}
     if(msg==7){uint64_t caret[]={w->hwnd,0,1,w->h>4?w->h-4:1};native_ui_call(c,"CreateCaret",caret,4);native_ui_call(c,"ShowCaret",caret,1);native_edit_caret(c,w);return 0;}
     if(msg==8){if(ui.caret.owner==w->hwnd)native_ui_call(c,"DestroyCaret",NULL,0);enqueue(w->hwnd,0xf,0,0);return 0;}
+    if(msg==0x100 && (wp==115 || (wp==40 && (ui.message_modifiers&SDL_KMOD_ALT)))){Window *parent=window(w->parent);if(parent && !strcasecmp(parent->class_name,"ComboBoxEx32")){native_combo_dropdown(c,parent);return 0;}}
     if(msg==0x100 && (wp==13 || wp==27) && native_combo_edit_end(c,w,wp==13?2:3))return 0;
     if(msg==0xb8)return w->edit_modified;if(msg==0xb9){w->edit_modified=wp!=0;return 0;}
     if(msg==0x87) return 0x89;
@@ -685,9 +687,9 @@ int ui_api(CPU *c,const char *name,uint64_t *result) {
         if(!(w->style&0x40000000)) { w->native=create_native_window(w);if(!w->native) { trap(c,SDL_GetError());RET(0); }SDL_StartTextInput(w->native);uint64_t icon_args[]={c->base,1,1,32,32,0};Gdi *icon=gdi(native_ui_call(c,"LoadImageA",icon_args,6));if(icon && icon->surface){SDL_Surface *image=SDL_CreateSurfaceFrom(cairo_image_surface_get_width(icon->surface),cairo_image_surface_get_height(icon->surface),SDL_PIXELFORMAT_ARGB8888,cairo_image_surface_get_data(icon->surface),cairo_image_surface_get_stride(icon->surface));if(image){SDL_SetWindowIcon(w->native,image);SDL_DestroySurface(image);}} }
         uint64_t cs=guest_alloc(c,80);store(c,cs,64,A(11));store(c,cs+8,64,A(10));store(c,cs+16,64,A(9));store(c,cs+24,64,A(8));store(c,cs+32,32,A(7));store(c,cs+36,32,A(6));store(c,cs+40,32,A(5));store(c,cs+44,32,A(4));store(c,cs+48,32,A(3));store(c,cs+56,64,A(2));store(c,cs+64,64,A(1));store(c,cs+72,32,A(0));
         if(w->proc && !invoke(c,w,0x81,0,cs)) { fprintf(stderr,"WinBox window rejected WM_NCCREATE: %s\n",clname);RET(0); }
-        invoke(c,w,1,0,cs);guest_free(c,cs);enqueue(w->hwnd,5,0,lparam(client_width(w),client_height(w)));enqueue(w->hwnd,0xf,0,0);
+        invoke(c,w,1,0,cs);guest_free(c,cs);if(window(handle)!=w)RET(0);enqueue(w->hwnd,5,0,lparam(client_width(w),client_height(w)));enqueue(w->hwnd,0xf,0,0);
         if(w->native && w->visible) SDL_ShowWindow(w->native);
-        fprintf(stderr,"WinBox native window: %s (%dx%d), class %s\n",title,w->w,w->h,clname);RET(w->hwnd);
+        fprintf(stderr,"WinBox native window: %s (%dx%d), class %s\n",w->title,w->w,w->h,w->class_name);RET(w->hwnd);
     }
     if(IS("DefWindowProcA")) { Window *w=window(A(0));if(A(1)==0x20 && w && w->class_cursor) { change_cursor(c,w->class_cursor);RET(1); }if(A(1)==0x81) RET(1);if(A(1)==0x14 && w) { cairo_t *cr=cairo_create(w->surface);color(cr,syscolor(15));cairo_paint(cr);cairo_destroy(cr);RET(1); }if(A(1)==0x10 && w) { int primary=!strcmp(w->class_name,"routeros_main") || !strcmp(w->class_name,"routeros_connect");destroy_window(c,w);if(primary) ui.quit=1; }RET(0); }
     if(IS("CallWindowProcA")) { if(A(0)==CONTROL_PROC) RET(control_proc(c,window(A(1)),A(2),A(3),A(4)));if(A(0)==EDIT_PROC) RET(edit_proc(c,window(A(1)),A(2),A(3),A(4)));uint64_t args[]={A(1),A(2),A(3),A(4)};callback(c,A(0),args,4);RET(c->r[RAX]); }

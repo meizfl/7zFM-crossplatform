@@ -12,6 +12,9 @@
 #endif
 #include <limits.h>
 #include "NativePlatform.h"
+#ifdef Z7_SINGLE_BINARY
+#include "NativeBundle.inc"
+#endif
 extern int threads_api(CPU *,const char *,uint64_t *);
 extern int process_api(CPU *,const char *,uint64_t *);
 extern int network_api(CPU *,const char *,uint64_t *);
@@ -124,6 +127,9 @@ GUID(IID_IUnknown,0);GUID(IID_IDataObject,0x10e);GUID(IID_IEnumFORMATETC,0x103);
 FILE *__acrt_iob_func(unsigned index){return index==0?stdin:index==1?stdout:stderr;}
 extern int WinMain(void *,void *,char *,int);
 int main(int argc,char **argv) {
+ #ifdef Z7_SINGLE_BINARY
+ if(!z7_bundle_prepare()){fprintf(stderr,"Cannot prepare embedded 7-Zip resources: %s\n",strerror(errno));return 2;}
+ #endif
  setlocale(LC_ALL,"");initialize();char **forward=calloc(argc+2,sizeof *forward);int count=0;forward[count++]=argv[0];
  for(int i=1;i<argc;i++){
   if(!strcmp(argv[i],"--smoke-ms") && i+1<argc){setenv("WINBOX_SMOKE_MS",argv[++i],1);continue;}

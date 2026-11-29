@@ -6,6 +6,27 @@ actual SDL input checks.
 
 ## Current work / resume here
 
+User focus is now GitHub Actions. Required output is one **static musl ELF**
+on Linux (not AppImage), one portable EXE on Windows, and .app for macOS Intel
+and ARM. First push 2045ab9 started run 46209347462; all four jobs failed during
+dependency setup. Fixes are prepared; true musl linking/standalone verification
+is in progress. Do not claim stable CI packages until jobs and artifacts pass.
+
+Dropdown second-click reopen was reproduced as mouse-down cancellation followed
+by mouse-up reopening. Suppress only the release of that same combo click; actual
+SDL open/close/reopen, Escape and Unicode-parent mouse/keyboard cases passed.
+Original static codec registration also passes the full archive roundtrip test
+on glibc; musl now links those same codecs in rather than loading 7z.so.
+
+Address arrow now opens a generic native ComboLBox at full address width.
+Original CBN_DROPDOWN builds rows/icons/indentation; native CBEM insert/get/set
+and standard selection messages store them. Actual SDL arrow-click, white-panel
+pixel checks, Escape and mouse/keyboard Unicode-parent navigation pass. First
+capture exposed blank POSIX root labels after upstream trailing-slash removal;
+new display-only root fallback keeps their path unchanged. Real Wayland popup,
+scrollbar dragging, virtual Documents/Network bindings need further checks.
+
+
 Latest UI baseline: **28/28 CTest groups passed (80.17 s)** on Linux x86_64.
 Filesystem Properties defaults to a compact Windows-style General page with
 real values, icon, separators, rename/read-only Apply and Cancel. Settings has

@@ -86,6 +86,10 @@ void host_free(CPU *c) {
 }
 FILE *host_file(CPU *c,uint64_t handle) { Host *h=c->host;if(handle>=0x1000 && handle<0x1100) return h->files[handle-0x1000];if(h->iob && handle>=h->iob && handle<h->iob+144 && (handle-h->iob)%48==0) { FILE *standard[]={stdin,stdout,stderr};return standard[(handle-h->iob)/48]; }return NULL; }
 static const char *executable_path(void) {
+#ifdef Z7_SINGLE_BINARY
+    extern const char *z7_bundle_executable(void);
+    if(*z7_bundle_executable())return z7_bundle_executable();
+#endif
     static char path[PATH_MAX];if(!*path) {
 #ifdef __APPLE__
         uint32_t size=sizeof path;if(_NSGetExecutablePath(path,&size)) strcpy(path,"7zip-native");

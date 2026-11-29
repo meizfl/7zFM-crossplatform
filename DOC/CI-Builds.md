@@ -7,10 +7,11 @@ A platform's archive is uploaded only after that platform's build, tests and
 installed-package smoke test pass. Failures retain diagnostic manifests/logs.
 
 Artifacts contain 7zFM, separate 7zG, codecs, translations, help, fonts,
-licenses, dependency libraries, BUILD-INFO.json, and SHA-256 files. Linux uses
-7zFM.sh to select bundled libraries; the current minimum runtime is Ubuntu
-24.04-compatible glibc. macOS uses 7-Zip.app with bundled dylibs, repaired load
-paths and ad-hoc signatures; it is not notarized. Windows uses statically linked
+licenses, dependency libraries, BUILD-INFO.json, and SHA-256 files. Linux produces one statically linked musl ELF, with original codecs linked in
+and a separate static 7zG plus data embedded in an owner-only application cache.
+It has no ELF interpreter or NEEDED entries; an isolated single-file test checks
+archive creation/extraction through the embedded worker. It is not AppImage. macOS uses 7-Zip.app with bundled dylibs, repaired load
+paths and ad-hoc signatures; it is not notarized. Windows uses one silent portable EXE container, with statically linked
 MinGW runtimes and the original Win32 GUI, which remains a TASK.md deviation.
 
 Build dates come from the source commit's SOURCE_DATE_EPOCH. This makes the
@@ -32,3 +33,8 @@ compiled with MinGW and run under Wine in a private headless gamescope display
 and a fresh temporary prefix. The supplied stock EXE kept Info enabled with
 zero selected objects, opened no properties dialog in that state, and opened
 one after selecting a file. It must never run on the user's desktop display.
+
+The first dependency-only failures are recorded in FAILED_APPROACHES.md. The
+next run uses Alpine, direct static X11/Wayland linking and GCC for Alpine GCC-LTO
+archives. Xau, Xrandr and XScreenSaver static archives are built from matching
+upstream X.Org releases where Alpine does not provide them.

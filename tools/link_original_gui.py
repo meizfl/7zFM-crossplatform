@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate typed Win32 entry thunks for the original LLVM modules and link ELF."""
-import argparse,json,re,subprocess,platform,shutil
+import argparse,json,re,subprocess,platform,shutil,os
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
@@ -8,11 +8,21 @@ parser.add_argument('--bundle',choices=['gui','worker','codecs'],default='gui')
 parser.add_argument('--output',type=Path,default=ROOT/'build/original-gui')
 args=parser.parse_args()
 out=args.output.resolve()
+native_cxx=os.environ.get('Z7_NATIVE_CXX','clang++')
 manifest=json.loads((out/'manifest.json').read_text())
 if manifest['failures']:
  raise SystemExit('Original source compilation has failures; refusing to link stale objects')
-objects=manifest['objects']
-skip={'malloc','free','realloc','atexit','memcpy','memmove','memset','memcmp','strcmp','strlen','strstr','srand','rand'}
+objects=list(manifest['objects'])
+if manifest.get('builtin_codecs') and args.bundle!='codecs':
+ codec_dir=(out.parent if args.bundle=='worker' else out)/'codecs'
+ codec_manifest=json.loads((codec_dir/'manifest.json').read_text())
+ if codec_manifest['failures']:raise SystemExit('Codec compilation failed')
+ common={Path(p).name for p in objects}
+ # Original static GUI owns RegisterArc/GUIDs; DLL export modules must not
+ # introduce a second registry or a second copy of interface identifiers.
+ dll_exports={'CPP__7zip__Archive__ArchiveExports.cpp.o','CPP__7zip__Archive__DllExports2.cpp.o','CPP__7zip__Compress__CodecExports.cpp.o'}
+ objects += [p for p in codec_manifest['objects'] if Path(p).name not in common and Path(p).name not in dll_exports]
+skip={'malloc','free','realloc','atexit','memcpy','memmove','memset','memcmp','strcmp','strlen','strstr','strchr','strrchr','strncmp','strncpy','memchr','srand','rand'}
 provided=set()
 for p in [Path(o).with_suffix('.ll') for o in objects]:
  if p.name=='win32-thunks.ll':continue
@@ -50,7 +60,7 @@ for name,(ret,types) in sorted(functions.items()):
 subprocess.run(['clang','-c',str(out/'win32-thunks.ll'),'-o',str(out/'win32-thunks.o'),'-Wno-override-module'],check=True)
 if args.bundle=='codecs':
  library=out/('7z.dylib' if platform.system()=='Darwin' else '7z.so')
- subprocess.run(['clang++','-shared','-o',str(library),*objects,str(out/'win32-thunks.o'),*(['-Wl,-undefined,dynamic_lookup'] if platform.system()=='Darwin' else ['-Wl,-Bsymbolic'])],check=True)
+ subprocess.run([native_cxx,'-shared','-o',str(library),*objects,str(out/'win32-thunks.o'),*(['-Wl,-undefined,dynamic_lookup'] if platform.system()=='Darwin' else ['-Wl,-Bsymbolic'])],check=True)
  print(library)
  raise SystemExit(0)
 # Dynamic GetProcAddress queries for system APIs resolve to these same typed
@@ -66,16 +76,25 @@ subprocess.run(['x86_64-w64-mingw32-ld','-shared','--entry','0',str(resource),'-
 payload=(out/'resource-image.bin').read_bytes()
 embedded=out/'embedded_resources.c'
 embedded.write_text('#include <stddef.h>\nconst unsigned char z7_resources[] = {\n'+''.join(','.join(str(b) for b in payload[i:i+32])+',\n' for i in range(0,len(payload),32))+'};\nconst size_t z7_resources_size = sizeof z7_resources;\n')
-flags=subprocess.check_output(['pkg-config','--cflags','--libs','sdl3','cairo','cairo-ft','freetype2'],text=True).split()
+static_runtime=os.environ.get('Z7_STATIC_RUNTIME')=='1'
+flags=subprocess.check_output(['pkg-config',*(['--static'] if static_runtime else []),'--cflags','--libs','sdl3','cairo','cairo-ft','freetype2'],text=True).split()
+if static_runtime:flags+=['-static']
 vendor=ROOT/'CPP/Windows/SDL/Winbox'
 sources=[embedded,lookup,ROOT/'CPP/Windows/SDL/NativeBridge.c']+[vendor/(name+'.c') for name in ['host','ui','threads','process','network','crt','wallpaper_image']]
+payload_object=None
+if args.bundle=='gui' and os.environ.get('Z7_SINGLE_BINARY')=='1':
+ from embed_gui_payload import generate
+ assembly,identifier=generate(out)
+ payload_object=out/'standalone-payload.o'
+ subprocess.run(['clang','-c',str(assembly),'-o',str(payload_object)],check=True)
+ flags+=['-DZ7_SINGLE_BINARY','-DZ7_BUNDLE_ID="'+identifier+'"','-Wl,-z,noexecstack']
 if args.bundle=='worker':flags+=['-DZ7_GUI_WORKER']
-runtime=[]
+runtime=[str(payload_object)] if payload_object else []
 for source in sources:
  target=out/(source.stem+'.runtime.o')
  subprocess.run(['clang','-c','-O1','-g',str(source),'-o',str(target),*flags,'-Wno-unused-command-line-argument'],check=True)
  runtime.append(str(target))
-subprocess.run(['clang++','-Wl,-export_dynamic' if platform.system()=='Darwin' else '-rdynamic','-o',str(out/('7zG' if args.bundle=='worker' else '7zFM-original')),*objects,str(out/'win32-thunks.o'),*runtime,*flags,'-lm','-lpthread',*(['-liconv'] if platform.system()=='Darwin' else ['-ldl'])],check=True)
+subprocess.run([native_cxx,'-Wl,-export_dynamic' if platform.system()=='Darwin' else '-rdynamic','-o',str(out/('7zG' if args.bundle=='worker' else '7zFM-original')),*objects,str(out/'win32-thunks.o'),*runtime,*flags,'-lm','-lpthread',*(['-liconv'] if platform.system()=='Darwin' else ['-ldl'])],check=True)
 for directory in ['Lang','Help']:
  shutil.copytree(ROOT/'CPP/7zip/UI'/directory,out/directory,dirs_exist_ok=True)
 for name in ['7z-ui.ttf','7z-uib.ttf']:

@@ -98,6 +98,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
   if(BUILD_TESTING)
     add_test(NAME original_gui_smoke COMMAND "${Z7_NATIVE_OUTPUT}/7zFM-original"
       "${CMAKE_SOURCE_DIR}/DOC" --smoke-ms 250 --screenshot "${CMAKE_BINARY_DIR}/original-gui.png")
+    add_test(NAME original_gui_address_dropdown COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/test_address_dropdown.py" --bin-dir "${CMAKE_BINARY_DIR}")
+    set_tests_properties(original_gui_address_dropdown PROPERTIES TIMEOUT 30)
     add_test(NAME original_gui_address_input COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/test_address_input.py" --bin-dir "${CMAKE_BINARY_DIR}")
     set_tests_properties(original_gui_address_input PROPERTIES TIMEOUT 30)
     add_test(NAME original_gui_list_selection COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/test_list_selection_input.py" --bin-dir "${CMAKE_BINARY_DIR}")
