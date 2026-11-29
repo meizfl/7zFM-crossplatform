@@ -10,6 +10,32 @@ resources are embedded, so no resources.dll is needed. Wine/Qt are not runtime
 dependencies. The current Windows target still uses original Win32 and the IR
 bridge still depends on guest layouts: both must change under TASK.md.
 
+## GitHub Actions packages
+
+The [desktop workflow](https://github.com/meizfl/7zFM-crossplatform/actions/workflows/build.yml)
+builds and tests four targets on pushes to main and pull requests. Download the
+matching artifact from a successful run:
+
+| Target | Artifact | Payload |
+|---|---|---|
+| Linux x86_64 | `7zFM-linux-x86_64-musl` | One static musl ELF `7zFM-linux-x86_64` and SHA-256 |
+| Windows x86_64 | `7zFM-windows-x86_64` | One portable `7zFM-windows-x86_64.exe` and SHA-256 |
+| macOS Intel | `7zFM-macos-x86_64` | Tarball containing `7-Zip.app` and SHA-256 |
+| macOS Apple Silicon | `7zFM-macos-arm64` | Tarball containing `7-Zip.app` and SHA-256 |
+
+GitHub wraps artifacts in ZIP files. After extracting on Linux, run
+`chmod +x 7zFM-linux-x86_64`. The ELF has no dynamic interpreter or shared-library
+dependencies. It verifies and unpacks its separate static 7zG worker, translations,
+fonts, help and notices into a private application cache at first launch. The
+Windows portable EXE silently unpacks its separate worker and codec DLL into a
+temporary directory; it does not install the application. No resources.dll is used.
+The deployment targets are macOS 10.12 for Intel and macOS 11 for Apple Silicon.
+Apps are ad-hoc signed and are not notarized. Execution on these oldest OS
+versions is not yet verified; CI tests execute on macOS 15.
+
+These are development bootstrap builds, not a declaration of full TASK.md parity.
+A `v*` tag creates a draft prerelease only after all four build jobs pass.
+
 ## Build the current Linux bootstrap
 
 Dependencies: CMake, Python 3, Clang/LLVM, MinGW-w64 headers and resource tools,

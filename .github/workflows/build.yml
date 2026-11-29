@@ -42,8 +42,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15-intel, target: macos-x86_64}
-          - {runner: macos-15, target: macos-arm64}
+          - {runner: macos-15-intel, target: macos-x86_64, minimum: "10.12"}
+          - {runner: macos-15, target: macos-arm64, minimum: "11.0"}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
@@ -54,12 +54,14 @@ jobs:
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: |
-          brew install llvm mingw-w64 pkgconf sdl3 cairo freetype ninja zstd sevenzip
+          brew install llvm mingw-w64 pkgconf ninja meson gperf zstd sevenzip
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
           sdk="$(find -L "$(brew --prefix mingw-w64)" -path '*/x86_64-w64-mingw32/include/windows.h' -print -quit)"
           test -n "$sdk"
           echo "Z7_MINGW_INCLUDE=${sdk%/windows.h}" >> "$GITHUB_ENV"
-          echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
+          echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.minimum }}" >> "$GITHUB_ENV"
+      - name: Runtime dependencies for the minimum macOS version
+        run: bash tools/ci_macos_deps.sh
       - name: Reproducible build date
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Configure

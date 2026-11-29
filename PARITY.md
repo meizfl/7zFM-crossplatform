@@ -186,3 +186,12 @@ single-file output (29/29 plus embedded-worker byte checks) and Windows portable
 EXE packaging with native worker ZIP byte checks and FM startup/close. Windows
 shared SDL/Cairo GUI remains BROKEN. macOS reaches native runtime (25/26 tests;
 remaining test uses incorrect fixed path depth); app packaging not yet verified.
+
+Actions run 46257941536 is green for all four architectures: Linux 29/29 plus
+static-single-file checks, macOS Intel and ARM 26/26 plus bundled-app startup,
+Windows worker byte checks/startup and portable EXE packaging. Those macOS
+artifacts target 15.0. The user subsequently requires Intel 10.12 and ARM 11;
+new source-built dependencies, matching app minimum and Mach-O checks are
+prepared. Compatibility with those oldest OS versions is not proven by a run
+on macOS 15. Sierra also needs the native microsecond file-time fallback because
+futimens/utimensat were introduced in 10.13. Updated target builds are pending.

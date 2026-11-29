@@ -505,3 +505,12 @@ Actions macOS x86_64 run 46256469202 and ARM64 run 46257146084 each pass
 popup correctly reported all path components. Derive expected row, indentation,
 mouse position and keyboard traversal from the actual temporary parent path;
 do not skip the test or alter the popup to match a Linux-only test assumption.
+
+Actions run 46257941536 is green for all four architectures: Linux 29/29 plus
+static-single-file checks, macOS Intel and ARM 26/26 plus bundled-app startup,
+Windows worker byte checks/startup and portable EXE packaging. Those macOS
+artifacts target 15.0. The user subsequently requires Intel 10.12 and ARM 11;
+new source-built dependencies, matching app minimum and Mach-O checks are
+prepared. Compatibility with those oldest OS versions is not proven by a run
+on macOS 15. Sierra also needs the native microsecond file-time fallback because
+futimens/utimensat were introduced in 10.13. Updated target builds are pending.

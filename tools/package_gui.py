@@ -73,13 +73,18 @@ def main():
             bundle_libraries([bindir/n for n in filenames],app/'Contents/Frameworks' if mac else package/'lib',mac)
         if mac:
             shutil.copytree(package/'licenses',app/'Contents/Resources/Licenses')
-            info={'CFBundleName':'7-Zip','CFBundleDisplayName':'7-Zip File Manager','CFBundleIdentifier':'io.github.meizfl.7zfm','CFBundleExecutable':'7zFM','CFBundlePackageType':'APPL','CFBundleShortVersionString':'26.06','CFBundleVersion':'2606','NSHighResolutionCapable':True,'LSMinimumSystemVersion':'15.0'}
+            deps=os.environ.get('Z7_MACOS_DEPS')
+            if deps:shutil.copytree(Path(deps)/'share/licenses',app/'Contents/Resources/Licenses/runtime')
+            (app/'Contents/Resources/fonts.conf').write_text('<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig><dir prefix="relative">../MacOS</dir><dir>/System/Library/Fonts</dir><dir>/Library/Fonts</dir><cachedir prefix="xdg">7zFM/fontconfig</cachedir></fontconfig>\n')
+            info={'CFBundleName':'7-Zip','CFBundleDisplayName':'7-Zip File Manager','CFBundleIdentifier':'io.github.meizfl.7zfm','CFBundleExecutable':'7zFM','CFBundlePackageType':'APPL','CFBundleShortVersionString':'26.06','CFBundleVersion':'2606','NSHighResolutionCapable':True,'LSMinimumSystemVersion':os.environ.get('MACOSX_DEPLOYMENT_TARGET','10.12' if a.target=='macos-x86_64' else '11.0')}
             (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info));subprocess.run(['codesign','--force','--deep','--sign','-',str(app)],check=True)
+            from check_macos_target import check
+            check(app,info['LSMinimumSystemVersion'],'x86_64' if a.target=='macos-x86_64' else 'arm64')
         if not mac and not windows:
             launcher=package/'7zFM.sh';launcher.write_text('#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexport LD_LIBRARY_PATH="$base/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexec "$base/7zFM" "$@"\n');launcher.chmod(0o755)
         try:commit=run('git','-C',ROOT,'rev-parse','HEAD').strip()
         except subprocess.CalledProcessError:commit='local-unversioned'
-        metadata={'target':a.target,'commit':commit,'source_date_epoch':os.environ.get('SOURCE_DATE_EPOCH'),'gui':'original Win32 (bootstrap)' if windows else 'SDL3/Cairo (bootstrap)','stable':False,'notarized':False if mac else None}
+        metadata={'target':a.target,'commit':commit,'source_date_epoch':os.environ.get('SOURCE_DATE_EPOCH'),'gui':'original Win32 (bootstrap)' if windows else 'SDL3/Cairo (bootstrap)','stable':False,'notarized':False if mac else None,'minimum_macos':info['LSMinimumSystemVersion'] if mac else None}
         (package/'BUILD-INFO.json').write_text(json.dumps(metadata,indent=2)+'\n')
         if windows:
             subprocess.run([os.sys.executable,str(ROOT/'tools/test_windows_package.py'),'--bin-dir',str(bindir)],check=True,timeout=120)

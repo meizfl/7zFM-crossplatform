@@ -1,14 +1,15 @@
-# Platform / architecture evidence — 2026-11-28
+# Platform / architecture evidence — 2026-11-29
 
 No configuration has full TASK.md functional/visual/theme/architecture parity.
 
 | OS / architecture | Tier / word / endian | Build / link | Runtime / functional evidence | Status |
 |---|---|---|---|---|
-| Linux glibc x86_64 | 1 / 64 / LE | Current build/link passed | Native SDL dummy: 24/24 groups passed (57.47 s), including marquee subset Copy, Ctrl/Shift focus, Escape restore and context-menu operations, including Unicode input/clipboard/Delete; user Wayland still needs broader checks | RUNTIME VERIFIED (partial functions only) |
-| Windows x86_64 | 1 / 64 / LE | MinGW cross-build of 7zFM.exe, 7zG.exe, 7z.dll previously passed | Not run as port; original reference EXE separately run under headless Wine | BUILD VERIFIED, **not conformant**: GUI still Win32, not shared SDL3/Cairo |
+| Linux glibc x86_64 | 1 / 64 / LE | Current build/link passed | Native SDL dummy: 29/29 groups passed (88.54 s), including commands, Unicode input, properties, confirmation and address dropdown; user Wayland still needs broader checks | RUNTIME VERIFIED (partial functions only) |
+| Windows x86_64 | 1 / 64 / LE | Native Windows Actions build and portable EXE packaging pass | Worker ZIP create/extract bytes and FM startup/close pass | RUNTIME VERIFIED (partial), **not conformant**: GUI still Win32, not shared SDL3/Cairo |
 | Linux glibc AArch64 | 1 / 64 / LE | Not attempted | No native hardware/target SDL/Cairo test environment | NOT TESTED |
-| Linux musl x86_64 / AArch64 | 1 / 64 / LE | Not attempted | No musl dependency/toolchain environment | NOT TESTED |
-| macOS x86_64 / AArch64 | 1 / 64 / LE | Not attempted | No macOS runtime; adapters exist but are not evidence | NOT TESTED |
+| Linux musl x86_64 | 1 / 64 / LE | Static ELF built in Alpine 3.22; Actions passes | 29/29 tests plus isolated single-file and embedded worker checks pass | RUNTIME VERIFIED (partial functions only) |
+| Linux musl AArch64 | 1 / 64 / LE | Not attempted | No target runtime evidence | NOT TESTED |
+| macOS x86_64 / AArch64 | 1 / 64 / LE | Both native Actions builds link | ARM64: 26/26 tests and signed app smoke pass; Intel latest run pending | RUNTIME PARTIAL |
 | FreeBSD / OpenBSD / NetBSD / DragonFly, x86_64 / AArch64 | 1 / 64 / LE | Not attempted; CMake/system adapters currently exclude or assume Linux | No target environment | NOT TESTED; known source/build gaps |
 | x86 / ARM32 / RV32 and other 32-bit | 2 / 32 / target dependent | Not attempted | No target dependencies/runtime configured | NOT TESTED; current bridge assumes 64-bit pointers |
 | RV64 / MIPS / PPC / s390x / SPARC / LoongArch / E2K / other CPUs | 2 / target dependent | Not attempted | No configured target runtime | NOT TESTED; current Windows-IR frontend is a known portability obstacle |
@@ -87,8 +88,7 @@ Alpine 3.22 x86_64 with Clang 20 frontend and GCC 14 native link driver:
 7zFM and separate embedded 7zG are statically linked ELF, with no interpreter
 or NEEDED entries. Single-file copied-binary actual SDL create/extract passes
 Unicode and byte checks on the Linux host. No adjacent assets required; private
-application cache extraction is part of the packaging. Full musl CTest and
-GitHub Actions release artifacts are not yet confirmed.
+application cache extraction is part of the packaging. Subsequent full musl CTest and GitHub Actions artifacts are confirmed below.
 
 ## GitHub Actions evidence, 2026-11-29
 
@@ -99,4 +99,14 @@ FM startup/close and single portable NSIS EXE packaging. This Windows bootstrap
 still uses the original Win32 GUI, so shared SDL/Cairo Windows parity is BROKEN.
 ARM64 macOS reaches runtime: 25/26 tests pass; the sole failure is the address
 popup test's fixed assumption about temporary path depth, corrected to derive
-its row/indent from the actual path. Complete app packaging remains pending.
+its row/indent from the actual path. Run 46257941536 confirms ARM64 26/26, app dependency bundling, ad-hoc
+signing, packaged-app startup and uploaded artifact. Intel is still pending.
+
+Actions run 46257941536 is green for all four architectures: Linux 29/29 plus
+static-single-file checks, macOS Intel and ARM 26/26 plus bundled-app startup,
+Windows worker byte checks/startup and portable EXE packaging. Those macOS
+artifacts target 15.0. The user subsequently requires Intel 10.12 and ARM 11;
+new source-built dependencies, matching app minimum and Mach-O checks are
+prepared. Compatibility with those oldest OS versions is not proven by a run
+on macOS 15. Sierra also needs the native microsecond file-time fallback because
+futimens/utimensat were introduced in 10.13. Updated target builds are pending.
