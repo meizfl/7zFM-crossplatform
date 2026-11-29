@@ -34,7 +34,11 @@ Apps are ad-hoc signed and are not notarized. Execution on these oldest OS
 versions is not yet verified; CI tests execute on macOS 15.
 
 These are development bootstrap builds, not a declaration of full TASK.md parity.
-A `v*` tag creates a draft prerelease only after all four build jobs pass.
+After all four jobs pass on main, the workflow automatically publishes a
+release whose tag and title are `DDMMYYYY`, using Europe/Tallinn. It also runs
+daily at 01:45 UTC and can be started manually. The first published release of
+each day keeps its tag and assets on same-day reruns; an interrupted draft can
+resume from the same source commit. Pull requests never publish releases.
 
 ## Build the current Linux bootstrap
 

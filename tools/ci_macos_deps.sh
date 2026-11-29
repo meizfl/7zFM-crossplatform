@@ -47,7 +47,18 @@ cmake -S "$sources/expat/expat" -B "$sources/expat-build" -G Ninja -DCMAKE_INSTA
 cmake --build "$sources/expat-build" --parallel 3
 cmake --install "$sources/expat-build"
 fetch fontconfig https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.16.0.tar.xz 6a33dc555cc9ba8b10caf7695878ef134eeb36d0af366041f639b1da9b6ed220
-meson setup "$sources/fontconfig-build" "$sources/fontconfig" --prefix="$prefix" --libdir=lib --buildtype=release -Dauto_features=disabled -Dxml-backend=expat -Dcache-build=disabled
+# Fontconfig 2.16 otherwise probes /usr/local/lib even when nls is disabled.
+# Respect the selected feature; never link the host's newer Homebrew libintl.
+python3 - "$sources/fontconfig/meson.build" <<'PYFONT'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1]);s=p.read_text()
+old="libintl_dep = dependency('intl', required: false, fallback: ['libintl', 'libintl_dep'])"
+assert s.count(old)==1, 'Pinned Fontconfig dependency contract changed'
+s=s.replace(old,"# 7zFM: honor the NLS feature when resolving the optional dependency.\n"+old.replace('required: false','required: opt_nls'))
+p.write_text(s)
+PYFONT
+meson setup "$sources/fontconfig-build" "$sources/fontconfig" --prefix="$prefix" --libdir=lib --buildtype=release -Dauto_features=disabled -Dxml-backend=expat -Dcache-build=disabled -Dnls=disabled
 meson compile -C "$sources/fontconfig-build" -j3
 meson install -C "$sources/fontconfig-build"
 fetch cairo https://cairographics.org/releases/cairo-1.18.4.tar.xz 445ed8208a6e4823de1226a74ca319d3600e83f6369f99b14265006599c32ccb

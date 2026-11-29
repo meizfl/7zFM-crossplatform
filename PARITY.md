@@ -195,3 +195,10 @@ new source-built dependencies, matching app minimum and Mach-O checks are
 prepared. Compatibility with those oldest OS versions is not proven by a run
 on macOS 15. Sierra also needs the native microsecond file-time fallback because
 futimens/utimensat were introduced in 10.13. Updated target builds are pending.
+
+Release automation now follows the user's daily-release reference: DDMMYYYY
+in Europe/Tallinn, main pushes/manual runs and daily 01:45 UTC schedule. Public
+release waits for all four targets, checks all asset hashes, stages a draft and
+publishes only after upload succeeds. Published daily tags/assets stay intact;
+same-commit draft uploads can resume. This publication policy does not imply
+complete functional/architectural parity; release notes disclose known gaps.

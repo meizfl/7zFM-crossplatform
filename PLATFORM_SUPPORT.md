@@ -9,7 +9,8 @@ No configuration has full TASK.md functional/visual/theme/architecture parity.
 | Linux glibc AArch64 | 1 / 64 / LE | Not attempted | No native hardware/target SDL/Cairo test environment | NOT TESTED |
 | Linux musl x86_64 | 1 / 64 / LE | Static ELF built in Alpine 3.22; Actions passes | 29/29 tests plus isolated single-file and embedded worker checks pass | RUNTIME VERIFIED (partial functions only) |
 | Linux musl AArch64 | 1 / 64 / LE | Not attempted | No target runtime evidence | NOT TESTED |
-| macOS x86_64 / AArch64 | 1 / 64 / LE | Both native Actions builds link | ARM64: 26/26 tests and signed app smoke pass; Intel latest run pending | RUNTIME PARTIAL |
+| macOS x86_64, target 10.12 | 1 / 64 / LE | Source-built SDL/Cairo dependencies pass strict availability checks; latest application build pending | Earlier runtime evidence was target 15; Sierra runtime not tested | BUILD IN PROGRESS |
+| macOS AArch64, target 11.0 | 1 / 64 / LE | Native Actions build and signed app packaging pass | macOS 15 runner: 26/26 tests, Sierra fallback regression, packaged dummy startup; all 10 Mach-O files min 11.0 | RUNTIME VERIFIED ON macOS 15 (partial functions only); Big Sur runtime not tested |
 | FreeBSD / OpenBSD / NetBSD / DragonFly, x86_64 / AArch64 | 1 / 64 / LE | Not attempted; CMake/system adapters currently exclude or assume Linux | No target environment | NOT TESTED; known source/build gaps |
 | x86 / ARM32 / RV32 and other 32-bit | 2 / 32 / target dependent | Not attempted | No target dependencies/runtime configured | NOT TESTED; current bridge assumes 64-bit pointers |
 | RV64 / MIPS / PPC / s390x / SPARC / LoongArch / E2K / other CPUs | 2 / target dependent | Not attempted | No configured target runtime | NOT TESTED; current Windows-IR frontend is a known portability obstacle |
@@ -110,3 +111,10 @@ new source-built dependencies, matching app minimum and Mach-O checks are
 prepared. Compatibility with those oldest OS versions is not proven by a run
 on macOS 15. Sierra also needs the native microsecond file-time fallback because
 futimens/utimensat were introduced in 10.13. Updated target builds are pending.
+
+Actions run 46281694226 confirms ARM64 target 11.0: 26/26 GUI tests, direct Sierra
+timestamp fallback, all 10 Mach-O deployment checks, strict ad-hoc signature
+verification, packaged dummy startup and uploaded app artifact. Linux static
+musl and Windows also pass in this run; Intel is still building at this point.
+Mac tests exclude three XDG-Trash-specific groups; Finder Trash and native
+file-dialog UI are not verified by these dummy-backend tests.

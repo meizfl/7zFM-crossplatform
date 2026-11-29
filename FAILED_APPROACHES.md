@@ -571,3 +571,21 @@ The bundler had normalized IDs only for Frameworks libraries, leaving the
 original codec in Contents/MacOS unchanged. Normalize every bundled dylib:
 Frameworks uses @rpath/name; executable-adjacent libraries use @loader_path/name.
 Do not exempt absolute codec IDs from the final dependency/path validation.
+
+User requested automatic dated public releases like linux-chromium-mv2-patcher.
+Inspected that workflow's Tallinn date and immutable published daily releases.
+The replacement publisher validates the four asset checksums before any GitHub
+mutation, resumes same-commit drafts, preserves published releases/tags, and
+refuses cross-commit draft/tag mismatches. Seven isolated mock-CLI scenarios pass,
+including upload interruption and corrupted payload prevention. These verify
+publisher control flow only; actual GitHub publication still requires a green
+four-target workflow and is not claimed from the mocks.
+
+Intel run 46281694226 passes all 26 tests and deployment checks for FM/G, codec,
+SDL, Cairo, Expat, Fontconfig and FreeType at 10.12, then catches Homebrew
+libintl.8.dylib with minimum 14.0. Exact pinned Fontconfig source probes optional
+intl unconditionally with required:false, and its fallback hardcodes /usr/local
+(which exists on Intel Homebrew), even with NLS disabled. Make this dependency
+respect required:opt_nls. Existing disabled internal Fontconfig NLS/tool policy
+is unchanged; original 7-Zip's 92 translations remain included. Do not rewrite
+the offending dylib's minimum or waive package validation. Updated build pending.

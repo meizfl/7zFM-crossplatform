@@ -2,15 +2,28 @@ name: Build desktop packages
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '45 1 * * *'
 permissions:
   contents: read
 concurrency:
   group: desktop-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
+  version:
+    name: Release date and publication checks
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.date.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify safe publication and same-day reruns
+        run: python3 tools/test_publish_release.py
+      - name: Determine DDMMYYYY in Europe/Tallinn
+        id: date
+        run: echo "tag=$(TZ=Europe/Tallinn date +%d%m%Y)" >> "$GITHUB_OUTPUT"
   linux-musl:
     name: linux-x86_64-musl-static
     runs-on: ubuntu-24.04
@@ -129,21 +142,24 @@ jobs:
           path: dist/*
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-musl, posix, windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [version, linux-musl, posix, windows]
     runs-on: ubuntu-24.04
+    concurrency:
+      group: daily-release-${{ needs.version.outputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: 7zFM-*
           path: dist
           merge-multiple: true
-      - name: Create draft release after all four jobs pass
+      - name: Publish verified daily release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release create "$TAG" dist/* --verify-tag --draft --prerelease --title "7zFM $TAG" --notes 'First cross-platform bootstrap packages. See bundled BUILD-INFO.json and PLATFORM_SUPPORT.md for tested capabilities and remaining gaps. macOS packages are ad-hoc signed, not notarized. Windows currently uses the original Win32 GUI.'
+          TAG: ${{ needs.version.outputs.tag }}
+        run: bash tools/publish_release.sh dist
