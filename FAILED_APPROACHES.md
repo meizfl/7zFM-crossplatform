@@ -498,3 +498,10 @@ startup/close after static DLL linking. Only packaging then failed: NSIS File /r
 reported no files for the forward-slash wildcard path. Payload exists (the prior
 smoke used those exact files); NSIS script paths/wildcard now use native Windows
 backslashes. This needs confirmation by the next runner, not a skipped test.
+
+Actions macOS x86_64 run 46256469202 and ARM64 run 46257146084 each pass
+25/26 tests. Address-dropdown regression assumed the parent was row 3 (Linux
+/tmp layout); macOS uses /var/folders/.../T and parent is deeper. The original
+popup correctly reported all path components. Derive expected row, indentation,
+mouse position and keyboard traversal from the actual temporary parent path;
+do not skip the test or alter the popup to match a Linux-only test assumption.

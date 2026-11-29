@@ -89,3 +89,14 @@ or NEEDED entries. Single-file copied-binary actual SDL create/extract passes
 Unicode and byte checks on the Linux host. No adjacent assets required; private
 application cache extraction is part of the packaging. Full musl CTest and
 GitHub Actions release artifacts are not yet confirmed.
+
+## GitHub Actions evidence, 2026-11-29
+
+Run 46257146084: Linux x86_64 static musl succeeds, including 29/29 CTest
+and isolated copied-single-file create/extract with the separate embedded static
+7zG. Windows x86_64 succeeds: original worker ZIP create/extract byte checks,
+FM startup/close and single portable NSIS EXE packaging. This Windows bootstrap
+still uses the original Win32 GUI, so shared SDL/Cairo Windows parity is BROKEN.
+ARM64 macOS reaches runtime: 25/26 tests pass; the sole failure is the address
+popup test's fixed assumption about temporary path depth, corrected to derive
+its row/indent from the actual path. Complete app packaging remains pending.

@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory(prefix='7zip-dropdown-') as tmp:
   script.write_text(events);r=subprocess.run([str(a.bin_dir.resolve()/'7zFM'),str(start),'--smoke-ms','1900'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=10);log=r.stdout.decode(errors='replace');assert r.returncode==0,log;return log
  open='CLICK 785 85\nWINDOW 7-Zip address dropdown\n'
  log=run(open+'DUMP dropdown\nSNAPSHOT '+str(shot)+'\nKEY Escape\nWINDOW '+str(start)+'/\nDUMP cancelled\n')
- assert 'COMBO-ROW 3 indent=3 image=1 text='+parent.name in log,log
+ parent_index=len(parent.parts)-1
+ assert f'COMBO-ROW {parent_index} indent={parent_index} image=1 text='+parent.name in log,log
  assert 'ComboLBox rect=' in log and '763x' in log,log
  w,h,c,rows=png_rows(shot);assert w==763 and h>80
  assert list(rows[10][(w-20)*c:(w-20)*c+3])==[255,255,255],'Dropdown body must be white'
@@ -25,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='7zip-dropdown-') as tmp:
  assert 'ComboLBox rect=' not in closed,'Second arrow click reopened dropdown\n'+log
  assert 'INPUT-SNAPSHOT reopened\n' in log,'Third arrow click did not reopen dropdown\n'+log
  print('PASS: second arrow click closes; third arrow click opens again')
- for method,action in [('mouse','CLICK 80 60\n'),('keyboard','KEY Home\nKEY Down\nKEY Down\nKEY Down\nKEY Return\n')]:
+ for method,action in [('mouse',f'CLICK 80 {parent_index*16+9}\n'),('keyboard','KEY Home\n'+'KEY Down\n'*parent_index+'KEY Return\n')]:
   log=run(open+action+'WINDOW '+str(parent)+'/\nDUMP parent\n')
   assert 'INPUT-SNAPSHOT parent\n' in log and any('7-Zip::FM ' in x and x.endswith('title='+str(parent)+'/') for x in log.splitlines()),'Original CBN_SELENDOK did not navigate ('+method+')\n'+log
   print('PASS: '+method+' row choice invokes original navigation to Unicode parent')

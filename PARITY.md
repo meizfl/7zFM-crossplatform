@@ -180,3 +180,9 @@ All TASK.md functions not yet individually enumerated remain PARTIAL or NOT
 IMPLEMENTED; absence from this table is not approval or successful parity.
 Next expansion must enumerate menu commands/controls from original resources
 and attach actual SDL-input scenarios to each active item.
+
+CI packaging evidence (2026-11-29): run 46257146084 verifies Linux static musl
+single-file output (29/29 plus embedded-worker byte checks) and Windows portable
+EXE packaging with native worker ZIP byte checks and FM startup/close. Windows
+shared SDL/Cairo GUI remains BROKEN. macOS reaches native runtime (25/26 tests;
+remaining test uses incorrect fixed path depth); app packaging not yet verified.
