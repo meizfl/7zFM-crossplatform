@@ -202,3 +202,8 @@ release waits for all four targets, checks all asset hashes, stages a draft and
 publishes only after upload succeeds. Published daily tags/assets stay intact;
 same-commit draft uploads can resume. This publication policy does not imply
 complete functional/architectural parity; release notes disclose known gaps.
+
+Daily builds use a shared workflow-start SOURCE_DATE_EPOCH rather than source
+commit time: the user-requested About build date must advance on a new day's
+build even if no code changed. Release date is derived from the same timestamp
+in Europe/Tallinn; About retains its documented UTC date. All targets share it.

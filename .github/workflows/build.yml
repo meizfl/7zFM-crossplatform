@@ -17,14 +17,23 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.date.outputs.tag }}
+      epoch: ${{ steps.date.outputs.epoch }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify safe publication and same-day reruns
         run: python3 tools/test_publish_release.py
       - name: Determine DDMMYYYY in Europe/Tallinn
         id: date
-        run: echo "tag=$(TZ=Europe/Tallinn date +%d%m%Y)" >> "$GITHUB_OUTPUT"
+        run: |
+          epoch=$(date +%s)
+          tag=$(TZ=Europe/Tallinn date -d "@$epoch" +%d%m%Y)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
+          echo "Release $tag, shared build timestamp $epoch"
   linux-musl:
+    needs: version
+    env:
+      SOURCE_DATE_EPOCH: ${{ needs.version.outputs.epoch }}
     name: linux-x86_64-musl-static
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -34,8 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          epoch=$(git show -s --format=%ct HEAD)
-          docker run --rm -e SOURCE_DATE_EPOCH="$epoch" -v "$GITHUB_WORKSPACE:/src" -w /src alpine:3.22 sh tools/ci_linux_musl.sh
+          docker run --rm -e SOURCE_DATE_EPOCH -v "$GITHUB_WORKSPACE:/src" -w /src alpine:3.22 sh tools/ci_linux_musl.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: 7zFM-linux-x86_64-musl
@@ -50,6 +58,7 @@ jobs:
             build/ci/native/manifest.json
             build/ci/native/worker/manifest.json
   posix:
+    needs: version
     name: ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -81,7 +90,7 @@ jobs:
           /usr/bin/clang -mmacosx-version-min="$MACOSX_DEPLOYMENT_TARGET" -Werror=unguarded-availability-new tools/test_macos_legacy_times.c -o build/test-macos-times
           build/test-macos-times
       - name: Reproducible build date
-        run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+        run: echo "SOURCE_DATE_EPOCH=${{ needs.version.outputs.epoch }}" >> "$GITHUB_ENV"
       - name: Configure
         run: |
           args=()
@@ -114,6 +123,7 @@ jobs:
             build/ci/native/manifest.json
             build/ci/native/worker/manifest.json
   windows:
+    needs: version
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -130,7 +140,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
+          export SOURCE_DATE_EPOCH=${{ needs.version.outputs.epoch }}
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS='-static -static-libgcc -static-libstdc++' -DCMAKE_SHARED_LINKER_FLAGS='-static -static-libgcc -static-libstdc++'
           cmake --build build/ci --parallel 4
           ctest --test-dir build/ci --output-on-failure
