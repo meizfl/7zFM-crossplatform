@@ -260,7 +260,7 @@ int host_api(CPU *c,const char *name,uint64_t *result) {
     if(IS("GetTickCount")) RET((uint32_t)ticks());
     if(IS("QueryPerformanceCounter")) { store(c,A(0),64,ticks()*1000);RET(1); }
     if(IS("QueryPerformanceFrequency")) { store(c,A(0),64,1000000);RET(1); }
-    if(IS("GetSystemTimeAsFileTime")) { struct timespec t;timespec_get(&t,TIME_UTC);store(c,A(0),64,((uint64_t)t.tv_sec+11644473600ULL)*10000000+t.tv_nsec/100);RET(0); }
+    if(IS("GetSystemTimeAsFileTime")) { struct timespec t={0};if(clock_gettime(CLOCK_REALTIME,&t))t.tv_sec=time(NULL);store(c,A(0),64,((uint64_t)t.tv_sec+11644473600ULL)*10000000+t.tv_nsec/100);RET(0); }
     if(IS("GetStartupInfoA")) { uint8_t *p=writable_memory(c,A(0),104);if(p) { memset(p,0,104);store(c,A(0),32,104); }RET(0); }
     if(IS("Sleep")) { struct timespec t={A(0)/1000,(A(0)%1000)*1000000};nanosleep(&t,NULL);RET(0); }
     if(IS("SetUnhandledExceptionFilter")) { uint64_t old=h->filter;h->filter=A(0);RET(old); }

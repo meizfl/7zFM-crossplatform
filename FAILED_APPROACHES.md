@@ -557,3 +557,10 @@ minos and a nested linker-tool version: only minos is the OS minimum. The checke
 now reads minos for LC_BUILD_VERSION and version for LC_VERSION_MIN_MACOSX.
 A regression fixture includes linker 1167.5, SDK 15.5, source 26.6 and real OS 11;
 it still rejects OS 11 against a 10.12 target. Local parser regression passes.
+
+Intel run 46260271236 passes the patched SDL/dependency build and compiles the
+original sources, then strict runtime compilation catches host GetSystemTimeAsFileTime
+using timespec_get (macOS 10.15). Replace it with CLOCK_REALTIME clock_gettime,
+available at the requested 10.12 minimum; keep nanosecond FILETIME conversion
+and use time() as a seconds-precision fallback if the clock fails. Runtime
+availability checks remain errors, so further newer APIs cannot silently ship.
