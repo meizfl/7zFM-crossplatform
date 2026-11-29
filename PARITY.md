@@ -207,3 +207,11 @@ Daily builds use a shared workflow-start SOURCE_DATE_EPOCH rather than source
 commit time: the user-requested About build date must advance on a new day's
 build even if no code changed. Release date is derived from the same timestamp
 in Europe/Tallinn; About retains its documented UTC date. All targets share it.
+
+Published release 29112026 is confirmed from all-green run 46283307955:
+Linux 29/29 plus static standalone checks; both macOS architectures 26/26 plus
+signed app/target verification (Intel 10.12, ARM 11); Windows worker byte checks,
+FM startup/close and portable EXE packaging. Public release/tag/manifest hashes
+are verified. This establishes packaging/publication, not complete UI/API parity.
+Oldest macOS runtime versions, Finder Trash/native chooser UI, full Windows
+SDL/Cairo parity and architecture-independent ABI remain unverified or BROKEN.

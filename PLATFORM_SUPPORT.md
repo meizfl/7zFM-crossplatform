@@ -9,7 +9,7 @@ No configuration has full TASK.md functional/visual/theme/architecture parity.
 | Linux glibc AArch64 | 1 / 64 / LE | Not attempted | No native hardware/target SDL/Cairo test environment | NOT TESTED |
 | Linux musl x86_64 | 1 / 64 / LE | Static ELF built in Alpine 3.22; Actions passes | 29/29 tests plus isolated single-file and embedded worker checks pass | RUNTIME VERIFIED (partial functions only) |
 | Linux musl AArch64 | 1 / 64 / LE | Not attempted | No target runtime evidence | NOT TESTED |
-| macOS x86_64, target 10.12 | 1 / 64 / LE | Source-built SDL/Cairo dependencies pass strict availability checks; latest application build pending | Earlier runtime evidence was target 15; Sierra runtime not tested | BUILD IN PROGRESS |
+| macOS x86_64, target 10.12 | 1 / 64 / LE | Native Actions build, source-built dependencies and signed app packaging pass | macOS 15 runner: 26/26 tests, direct Sierra fallback regression, packaged dummy startup; all 10 Mach-O files min 10.12 | RUNTIME VERIFIED ON macOS 15 (partial functions only); Sierra runtime not tested |
 | macOS AArch64, target 11.0 | 1 / 64 / LE | Native Actions build and signed app packaging pass | macOS 15 runner: 26/26 tests, Sierra fallback regression, packaged dummy startup; all 10 Mach-O files min 11.0 | RUNTIME VERIFIED ON macOS 15 (partial functions only); Big Sur runtime not tested |
 | FreeBSD / OpenBSD / NetBSD / DragonFly, x86_64 / AArch64 | 1 / 64 / LE | Not attempted; CMake/system adapters currently exclude or assume Linux | No target environment | NOT TESTED; known source/build gaps |
 | x86 / ARM32 / RV32 and other 32-bit | 2 / 32 / target dependent | Not attempted | No target dependencies/runtime configured | NOT TESTED; current bridge assumes 64-bit pointers |
@@ -118,3 +118,24 @@ verification, packaged dummy startup and uploaded app artifact. Linux static
 musl and Windows also pass in this run; Intel is still building at this point.
 Mac tests exclude three XDG-Trash-specific groups; Finder Trash and native
 file-dialog UI are not verified by these dummy-backend tests.
+
+## Published release evidence — 29112026
+
+Release https://github.com/meizfl/7zFM-crossplatform/releases/tag/29112026
+was automatically published by green run 46283307955 from commit
+`d1f934da79bb90f8b1d988af82cbdbbe40d7c868`. The actual Git tag points to that
+same commit. Tag and title are 29112026; draft=false and prerelease=false.
+Nine assets include the four packages, individual hashes and SHA256SUMS.
+The downloaded public manifest matches GitHub's server-side digests for all
+four package assets and for the manifest itself.
+
+Linux: 29/29 plus copied-single-static-ELF and separate embedded worker byte
+roundtrip. Windows: native worker ZIP create/extract independently verified,
+FM startup/close and NSIS portable packaging. The outer NSIS launcher itself
+has not been separately launch-tested. macOS: 26/26 on each architecture,
+Sierra fallback test, strict signature verification and packaged dummy startup;
+all ten Mach-O files per app meet the 10.12 / 11.0 minimum respectively.
+Runtime on actual macOS 10.12 and 11 remains NOT TESTED. Three XDG Trash-specific
+cases are excluded on macOS; Finder Trash/native picker UI remain unverified.
+Normal GitHub release publication is not a claim of full TASK.md parity or
+architectural stability; the existing Windows GUI/native ABI debt still applies.

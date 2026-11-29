@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='7zip-release-test-') as tmp:
   (assets/(name+'.sha256')).write_text(hashlib.sha256(data).hexdigest()+'  '+name+'\n')
  for case,success in [('new',True),('stale',True),('published',True),('draft',True),('other-draft',False),('other-tag',False),('upload-fails',False)]:
   work=root/case;work.mkdir();calls=work/'calls'
-  env=dict(os.environ,PATH=str(bin)+os.pathsep+os.environ['PATH'],TAG='29112026',GITHUB_SHA=SHA,GH_REPO='test/repo',RUNNER_TEMP=str(work),GITHUB_RUN_ID='123',CASE=case,CALLS=str(calls))
+  env=dict(os.environ,PATH=str(bin)+os.pathsep+os.environ['PATH'],TAG='29112026',GITHUB_SHA=SHA,GH_REPO='test/repo',RUNNER_TEMP=str(work),GITHUB_RUN_ID='123',GITHUB_REF_NAME='main',GITHUB_STEP_SUMMARY=str(work/'summary'),GH_TOKEN='fixture-only',GITHUB_TOKEN='fixture-only',CASE=case,CALLS=str(calls))
   result=subprocess.run(['bash',str(SCRIPT),str(assets)],env=env,capture_output=True,text=True)
   assert (result.returncode==0)==success,(case,result.stdout,result.stderr)
   commands=[json.loads(line) for line in calls.read_text().splitlines()]

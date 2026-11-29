@@ -599,3 +599,19 @@ or relabel newer binaries: publisher first compares main HEAD to GITHUB_SHA and
 leaves obsolete runs' artifacts intact, publishing only the current main. Added
 an eighth mock scenario proving stale runs perform no release mutations. Actual
 publication from current HEAD remains pending; no release success is assumed.
+
+Resolution: run 46283307955 (d1f934d) succeeds in all four platform jobs and
+actual GitHub release publication. Its workflow tree still matched current
+main, so contents:write sufficed without a PAT. Release 29112026 is public,
+tag matches source SHA, all four public asset digests match downloaded
+SHA256SUMS. Intel's optional libintl no longer appears; all ten app Mach-O files
+meet 10.12 and all ten ARM files meet 11.0. The subsequent stale-run guard's
+eight isolated cases also pass. Do not repeat the SDK/package audit absent a
+new failure; retain the explicit oldest-OS runtime and GUI/ABI limitations.
+
+Publication fixture isolation: explicitly set mock GITHUB_REF_NAME=main, temporary
+GITHUB_STEP_SUMMARY and fixture tokens. Otherwise a PR's ref changes fake API
+lookup behavior, and the mock publisher could write fake test/repo links to the
+real caller job summary. Eight cases also pass with an inherited PR ref and a
+sentinel caller summary; that summary remains unchanged. Production publisher
+behavior is unchanged. No native SDK audit needs repeating for this fixture fix.
