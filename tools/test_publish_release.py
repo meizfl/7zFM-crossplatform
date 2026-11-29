@@ -14,6 +14,8 @@ if args[:2]==['release','view']:
   print(json.dumps({'isDraft':mode!='published','targetCommitish':('b'*40 if mode=='other-draft' else 'a'*40)}));sys.exit(0)
  sys.exit(1)
 if args[0]=='api':
+ if args[1].endswith('/commits/main'):
+  print('b'*40 if mode=='stale' else 'a'*40);sys.exit(0)
  if mode=='other-tag':print('b'*40);sys.exit(0)
  sys.exit(1)
 if args[:2]==['release','upload'] and mode=='upload-fails':sys.exit(1)
@@ -26,14 +28,14 @@ with tempfile.TemporaryDirectory(prefix='7zip-release-test-') as tmp:
  for name in names:
   data=('isolated fixture '+name).encode();(assets/name).write_bytes(data)
   (assets/(name+'.sha256')).write_text(hashlib.sha256(data).hexdigest()+'  '+name+'\n')
- for case,success in [('new',True),('published',True),('draft',True),('other-draft',False),('other-tag',False),('upload-fails',False)]:
+ for case,success in [('new',True),('stale',True),('published',True),('draft',True),('other-draft',False),('other-tag',False),('upload-fails',False)]:
   work=root/case;work.mkdir();calls=work/'calls'
   env=dict(os.environ,PATH=str(bin)+os.pathsep+os.environ['PATH'],TAG='29112026',GITHUB_SHA=SHA,GH_REPO='test/repo',RUNNER_TEMP=str(work),GITHUB_RUN_ID='123',CASE=case,CALLS=str(calls))
   result=subprocess.run(['bash',str(SCRIPT),str(assets)],env=env,capture_output=True,text=True)
   assert (result.returncode==0)==success,(case,result.stdout,result.stderr)
   commands=[json.loads(line) for line in calls.read_text().splitlines()]
   has=lambda command:any(row[:2]==['release',command] for row in commands)
-  if case=='published':assert not any(has(c) for c in ['create','upload','edit'])
+  if case in ('published','stale'):assert not any(has(c) for c in ['create','upload','edit'])
   elif case in ('other-draft','other-tag'):assert not has('upload') and not has('edit')
   elif case=='upload-fails':assert has('upload') and not has('edit')
   else:

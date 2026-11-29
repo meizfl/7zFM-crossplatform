@@ -38,7 +38,9 @@ After all four jobs pass on main, the workflow automatically publishes a
 release whose tag and title are `DDMMYYYY`, using Europe/Tallinn. It also runs
 daily at 01:45 UTC and can be started manually. The first published release of
 each day keeps its tag and assets on same-day reruns; an interrupted draft can
-resume from the same source commit. Pull requests never publish releases.
+resume from the same source commit. Only the current main commit can create a
+new release; superseded runs keep their CI artifacts. Pull requests never publish
+releases.
 All four targets use one build timestamp captured at workflow start, so daily
 rebuilds update the About build date even when the source commit is unchanged.
 

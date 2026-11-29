@@ -30,6 +30,13 @@ notes="$RUNNER_TEMP/7zfm-release-notes.md"
   echo 'Development bootstrap; full TASK.md parity is not complete. Windows still uses the original Win32 GUI. macOS apps are ad-hoc signed, not notarized; runtime tests execute on macOS 15, not the oldest deployment targets.'
   echo "Details: https://github.com/$GH_REPO/blob/$GITHUB_SHA/PLATFORM_SUPPORT.md"
 } > "$notes"
+# GitHub's default token cannot release an older workflow tree after main has
+# changed. Publish only the current main; stale runs retain their CI artifacts.
+head_commit=$(gh api "repos/$GH_REPO/commits/${GITHUB_REF_NAME:-main}" --jq .sha)
+if [[ "$head_commit" != "$GITHUB_SHA" ]]; then
+  echo 'A newer main commit exists; preserving artifacts and leaving publication to its workflow.'
+  exit 0
+fi
 state="$RUNNER_TEMP/7zfm-release-state.json"
 if gh release view "$TAG" --json isDraft,targetCommitish > "$state" 2> "$RUNNER_TEMP/7zfm-release-view.log"; then
   draft=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1]))["isDraft"]).lower())' "$state")

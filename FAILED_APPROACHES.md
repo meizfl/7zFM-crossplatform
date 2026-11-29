@@ -589,3 +589,13 @@ intl unconditionally with required:false, and its fallback hardcodes /usr/local
 respect required:opt_nls. Existing disabled internal Fontconfig NLS/tool policy
 is unchanged; original 7-Zip's 92 translations remain included. Do not rewrite
 the offending dylib's minimum or waive package validation. Updated build pending.
+
+Run 46283049647 now passes all four targets, including Intel 26/26 and complete
+10.12 Mach-O checks. Release asset hashes pass, but create-release receives 403
+with Contents:write. Its target b07e697 has an older workflow tree than current
+main d1f934d. GitHub's Create Release API documents that such workflow changes
+need workflow authorization unavailable to GITHUB_TOKEN. Do not request a PAT
+or relabel newer binaries: publisher first compares main HEAD to GITHUB_SHA and
+leaves obsolete runs' artifacts intact, publishing only the current main. Added
+an eighth mock scenario proving stale runs perform no release mutations. Actual
+publication from current HEAD remains pending; no release success is assumed.
