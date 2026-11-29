@@ -25,17 +25,23 @@ static int z7_legacy_times(const struct timespec input[2],const struct stat *st,
   else {output[i].tv_sec=value.tv_sec;output[i].tv_usec=value.tv_nsec/1000;}
  }return 0;
 }
-static int z7_futimens(int fd,const struct timespec times[2]) {
- if(__builtin_available(macOS 10.13,*))return futimens(fd,times);
+static int z7_legacy_futimens(int fd,const struct timespec times[2]) {
  struct stat st;struct timeval values[2];if(fstat(fd,&st) || z7_legacy_times(times,&st,values))return -1;
  return futimes(fd,values);
 }
-static int z7_utimensat(int directory,const char *path,const struct timespec times[2],int flags) {
- if(__builtin_available(macOS 10.13,*))return utimensat(directory,path,times,flags);
+static int z7_legacy_utimensat(int directory,const char *path,const struct timespec times[2],int flags) {
  /* The bridge calls this for absolute symlink paths, relative to AT_FDCWD. */
  if(directory!=AT_FDCWD || flags!=AT_SYMLINK_NOFOLLOW){errno=ENOTSUP;return -1;}
  struct stat st;struct timeval values[2];if(lstat(path,&st) || z7_legacy_times(times,&st,values))return -1;
  return lutimes(path,values);
+}
+static int z7_futimens(int fd,const struct timespec times[2]) {
+ if(__builtin_available(macOS 10.13,*))return futimens(fd,times);
+ return z7_legacy_futimens(fd,times);
+}
+static int z7_utimensat(int directory,const char *path,const struct timespec times[2],int flags) {
+ if(__builtin_available(macOS 10.13,*))return utimensat(directory,path,times,flags);
+ return z7_legacy_utimensat(directory,path,times,flags);
 }
 static int z7_executable_path(char *path,size_t size) {
  uint32_t count=(uint32_t)size;return _NSGetExecutablePath(path,&count)==0;

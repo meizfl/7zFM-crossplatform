@@ -105,7 +105,8 @@ def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False, cxx_h
         for header in cxx_headers:
             flags += ['-isystem', str(header)]
     stamp=out/(name+'.recipe')
-    recipe=hashlib.sha256((repr(flags)+str(Path(__file__).stat().st_mtime_ns)).encode()).hexdigest()
+    native_flags=['-mmacosx-version-min='+os.environ['MACOSX_DEPLOYMENT_TARGET']] if platform.system()=='Darwin' and os.environ.get('MACOSX_DEPLOYMENT_TARGET') else []
+    recipe=hashlib.sha256((repr(flags)+repr(native_flags)+str(Path(__file__).stat().st_mtime_ns)).encode()).hexdigest()
     if obj.exists() and dep.exists() and stamp.exists() and stamp.read_text()==recipe:
         deps=shlex.split(dep.read_text().replace('\\\n',' ').split(':',1)[1])
         if all(Path(p).exists() and Path(p).stat().st_mtime_ns<=obj.stat().st_mtime_ns for p in deps):
@@ -122,7 +123,7 @@ def compile_source(source, out, overlay, clang, sdk, builtin_codecs=False, cxx_h
     for name in ['wcslen','wcscmp','wcsstr']:
         body=body.replace('@'+name+'(', '@z7_'+name+'(')
     ir.write_text(body)
-    run([clang, '-c', '-x', 'ir', str(ir), '-o', str(obj), '-Wno-override-module','-fPIC'])
+    run([clang, '-c', '-x', 'ir', str(ir), '-o', str(obj), '-Wno-override-module','-fPIC',*native_flags])
     stamp.write_text(recipe)
     return str(obj)
 

@@ -62,6 +62,10 @@ jobs:
           echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.minimum }}" >> "$GITHUB_ENV"
       - name: Runtime dependencies for the minimum macOS version
         run: bash tools/ci_macos_deps.sh
+      - name: Verify Sierra file-time fallback
+        run: |
+          /usr/bin/clang -mmacosx-version-min="$MACOSX_DEPLOYMENT_TARGET" -Werror=unguarded-availability-new tools/test_macos_legacy_times.c -o build/test-macos-times
+          build/test-macos-times
       - name: Reproducible build date
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Configure

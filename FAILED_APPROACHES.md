@@ -514,3 +514,10 @@ new source-built dependencies, matching app minimum and Mach-O checks are
 prepared. Compatibility with those oldest OS versions is not proven by a run
 on macOS 15. Sierra also needs the native microsecond file-time fallback because
 futimens/utimensat were introduced in 10.13. Updated target builds are pending.
+
+Deployment target changes must invalidate the IR backend recipe as well as
+native runtime links. Added the explicit macOS minimum to backend flags/recipe;
+source dependency compilation treats unguarded newer APIs as errors. A separate
+macOS test calls the Sierra fallback directly so that modern CI does not merely
+exercise the newer futimens/utimensat branch. It checks file/symlink times, OMIT,
+NOW and target isolation in temporary data. Execution is pending in Actions.

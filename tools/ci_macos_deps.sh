@@ -6,7 +6,7 @@ prefix="$PWD/build/macos-deps"
 sources="$PWD/build/macos-sources"
 mkdir -p "$prefix" "$sources"
 export CC=/usr/bin/clang CXX=/usr/bin/clang++ OBJC=/usr/bin/clang
-export CFLAGS="-O2 -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
+export CFLAGS="-O2 -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET -Werror=unguarded-availability-new"
 export CXXFLAGS="$CFLAGS" OBJCFLAGS="$CFLAGS" LDFLAGS="-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig"
 export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
