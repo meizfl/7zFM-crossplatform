@@ -521,3 +521,10 @@ source dependency compilation treats unguarded newer APIs as errors. A separate
 macOS test calls the Sierra fallback directly so that modern CI does not merely
 exercise the newer futimens/utimensat branch. It checks file/symlink times, OMIT,
 NOW and target isolation in temporary data. Execution is pending in Actions.
+
+macOS source-dependency run 46259082124 successfully builds PNG, FreeType,
+Pixman, Expat, Fontconfig and Cairo. SDL configure then mistakes sibling
+SDL-build for part of SDL because its source-group prefix test is textual;
+CMake rejects generated SDL_revision.h as outside the source tree. Use a build
+directory named sdl-output (not beginning with SDL) rather than patching SDL or
+suppressing the error. The deployment/API and packaged Mach-O checks stay enabled.
