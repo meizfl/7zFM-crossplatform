@@ -1,5 +1,6 @@
 #include "rt.h"
 #include "native_notify.h"
+#include "native_drop.h"
 #include <SDL3/SDL.h>
 #include <cairo/cairo.h>
 #include <cairo/cairo-ft.h>
@@ -32,9 +33,10 @@ typedef struct { MenuItem *items;size_t count; } Menu;
 typedef struct { int height,ascent,descent,internal,external,average,maximum; } FontMetrics;
 typedef struct { int used,type,metric_valid,cursor_shared;unsigned cursor_system_id; cairo_surface_t **images;unsigned image_count;int image_w,image_h;SDL_Cursor *cursor;FontMetrics metrics;uint32_t color;unsigned modern_icon;double width;int size,weight,font_width,pitch,charset,italic,underline,strike;char face[80];cairo_surface_t *surface;Menu menu; } Gdi;
 typedef struct { int used;uint64_t zorder,hwnd,proc,parent,native_parent,class_cursor,style,exstyle,menu,instance,userdata,extra[32];
-    void *sheet;uint64_t dialog_callback;int dialog_done;int message_box,messagebox_default,messagebox_escape;unsigned messagebox_icon;int64_t dialog_result;void *control;int x,y,w,h,visible,paint_pending,painting,resize_pending,selection_start,selection_end,edit_modified,edit_scroll,destroying,frame_dirty,native_popup;unsigned class_style;uint32_t opening_buttons;uint64_t last_present;char *title,*class_name;SDL_Window *native;cairo_surface_t *surface,*frame;
+    NativeDropTarget *drop_target;void *sheet;uint64_t dialog_callback;int dialog_done;int message_box,messagebox_default,messagebox_escape;unsigned messagebox_icon;int64_t dialog_result;void *control;int x,y,w,h,visible,paint_pending,painting,resize_pending,selection_start,selection_end,edit_modified,edit_scroll,destroying,frame_dirty,native_popup;unsigned class_style;uint32_t opening_buttons;uint64_t last_present;char *title,*class_name;SDL_Window *native;cairo_surface_t *surface,*frame;
 } Window;
 static int native_combo_dropdown(CPU *,Window *);
+static void native_drop_forget(Window *);
 typedef struct DCState { uint64_t font,brush,pen,bitmap;uint32_t text,bg;int bgmode,x,y;cairo_t *cr;cairo_surface_t *surface;struct DCState *next; } DCState;
 typedef struct { int used;uint64_t window,font,brush,pen,bitmap;uint32_t text,bg;int bgmode,x,y,save_depth;
     cairo_t *cr;cairo_surface_t *surface;DCState *saved; } DC;
@@ -397,6 +399,7 @@ static void position_notify(CPU *c,Window *w,unsigned flags,unsigned changes) {
     if(changes&(2|4)) enqueue(w->hwnd,0xf,0,0);request_present(w);
 }
 static void destroy_window(CPU *c,Window *w) {
+    if(w)native_drop_forget(w);
     if(!w || w->destroying) return;if(ui.caret.owner==w->hwnd) caret_destroy();w->destroying=1;uint64_t hwnd=w->hwnd;
     invoke(c,w,2,0,0);
     for(unsigned i=1;i<MAX_WINDOWS;i++) if(ui.windows[i].used && ui.windows[i].parent==hwnd) destroy_window(c,&ui.windows[i]);
@@ -484,6 +487,7 @@ static void origin(Window *w,int *x,int *y) { *x=*y=0;while(w) { if(w->native) {
 static Window *hit(Window *root,int *x,int *y) { Window *ordered[MAX_WINDOWS];unsigned count=child_order(root,ordered);while(count) { Window *w=ordered[--count];if(w->visible && *x>=w->x && *y>=w->y && *x<w->x+w->w && *y<w->y+w->h) { *x-=w->x;*y-=w->y;return hit(w,x,y); } }return root; }
 static int post_message(uint64_t h,uint32_t msg,uint64_t wp,uint64_t lp){if(ui.ready && !SDL_IsMainThread()){Message *posted=calloc(1,sizeof *posted);if(!posted)return 0;posted->hwnd=h;posted->message=msg;posted->wp=wp;posted->lp=lp;SDL_Event event={0};event.type=SDL_EVENT_USER;event.user.code=0x7a374d53;event.user.data1=posted;if(!SDL_PushEvent(&event)){free(posted);return 0;}return 1;}enqueue(h,msg,wp,lp);return 1;}
 void ui_post(uint64_t h,uint32_t msg,uint64_t wp,uint64_t lp){post_message(h,msg,wp,lp);}
+#include "native_drop.inc"
 #include "test_sdl_input.inc"
 static int pump(CPU *c,int wait) {
     extern void network_pump(void);network_pump();
@@ -568,6 +572,7 @@ static int pump(CPU *c,int wait) {
     if(e.type==SDL_EVENT_MOUSE_MOTION) { SDL_Event next;for(unsigned i=0;i<1024;i++) { if(SDL_PeepEvents(&next,1,SDL_PEEKEVENT,SDL_EVENT_FIRST,SDL_EVENT_LAST)!=1 || next.type!=SDL_EVENT_MOUSE_MOTION || next.motion.windowID!=e.motion.windowID) break;SDL_PeepEvents(&e,1,SDL_GETEVENT,SDL_EVENT_FIRST,SDL_EVENT_LAST); } }
     input_event_state(&e);Window *w=NULL;for(unsigned i=1;i<MAX_WINDOWS;i++) if(ui.windows[i].used && ui.windows[i].native && SDL_GetWindowID(ui.windows[i].native)==e.window.windowID) { w=&ui.windows[i];break; }
     if(e.type==SDL_EVENT_QUIT) { ui.quit=1;return 0; }if(!w) return 1;
+    if(native_drop_event(c,w,&e))return 1;
     if(e.type>=SDL_EVENT_WINDOW_FIRST && e.type<=SDL_EVENT_WINDOW_LAST) {
         if(e.type==SDL_EVENT_WINDOW_MOVED) { int x,y;origin(w,&x,&y);if((!local_coordinates() || w->native_popup) && (x!=w->x || y!=w->y)) { w->x=x;w->y=y;notify_position(c,w,5);enqueue(w->hwnd,3,0,lparam(x,y)); } }
         if(e.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || e.type==SDL_EVENT_WINDOW_RESIZED) { int width,height;SDL_GetWindowSizeInPixels(w->native,&width,&height);if(width>0 && height>0 && width<=8192 && height<=8192 && (w->w!=width || w->h!=height)) { resize_canvas(w,width,height);notify_position(c,w,6);enqueue(w->hwnd,5,0,lparam(client_width(w),client_height(w)));enqueue(w->hwnd,0xf,0,0);request_present(w); } }
@@ -636,7 +641,20 @@ static uint64_t native_ui_call(CPU *c,const char *api,const uint64_t *args,unsig
 #include "native_dialogs.inc"
 static uint64_t stock_image_list(CPU *c,int size){static uint64_t lists[2];unsigned slot=size==16?0:1;if(lists[slot])return lists[slot];uint64_t handle=new_gdi(8);Gdi *g=gdi(handle);g->image_w=g->image_h=size;g->images=calloc(29,sizeof *g->images);for(unsigned i=0;i<29;i++){uint64_t args[]={c->base,i<2?9000+i:10000+i-2,1,size,size,0};uint64_t icon=native_ui_call(c,"LoadImageA",args,6);Gdi *image=gdi(icon);if(image && image->surface)g->images[i]=cairo_surface_reference(image->surface);}g->image_count=29;lists[slot]=handle;return handle;}
 static uint64_t stock_view_list(CPU *c){static uint64_t handle;if(handle)return handle;uint64_t args[]={c->base,9003};Gdi *strip=gdi(native_ui_call(c,"LoadBitmapA",args,2));if(!strip || !strip->surface)return 0;handle=new_gdi(8);Gdi *g=gdi(handle);g->image_w=g->image_h=16;g->image_count=cairo_image_surface_get_width(strip->surface)/16;g->images=calloc(g->image_count,sizeof *g->images);for(unsigned i=0;i<g->image_count;i++){g->images[i]=surface(16,16);cairo_t *cr=cairo_create(g->images[i]);cairo_set_operator(cr,CAIRO_OPERATOR_SOURCE);cairo_set_source_surface(cr,strip->surface,-16*(int)i,0);cairo_paint(cr);cairo_destroy(cr);}return handle;}
+static int ui_api_dispatch(CPU *,const char *,uint64_t *);
+typedef struct {CPU *cpu;const char *name;uint64_t *result;int handled;} NativeUICall;
+static void SDLCALL native_ui_on_main(void *opaque){NativeUICall *call=opaque;call->handled=ui_api_dispatch(call->cpu,call->name,call->result);}
 int ui_api(CPU *c,const char *name,uint64_t *result) {
+    /* SDL video and all window/control state belong to the main thread.
+       A worker's modal overwrite dialog must not run a second event pump. */
+    if(ui.ready && !SDL_IsMainThread() && strcmp(name,"PostMessageW") && strcmp(name,"PostMessageA")) {
+        NativeUICall call={c,name,result,0};
+        if(!SDL_RunOnMainThread(native_ui_on_main,&call,true)){c->last_error=8;*result=0;return 1;}
+        return call.handled;
+    }
+    return ui_api_dispatch(c,name,result);
+}
+static int ui_api_dispatch(CPU *c,const char *name,uint64_t *result) {
     uint64_t v[16]={0};for(unsigned i=0;i<4;i++) v[i]=argument(c,i);for(unsigned i=4;i<16;i++) { uint64_t address=c->r[RSP]+40+8*(i-4);if(address>=c->stack_base && address+8<=c->stack_base+c->stack_size) v[i]=load(c,address,64); }
     if(native_dialog_api(c,name,v,result))return 1;
     if(IS("GetOpenFileNameW") || IS("GetSaveFileNameW"))RET(native_file_dialog_w(c,A(0),IS("GetSaveFileNameW")));
@@ -647,6 +665,7 @@ int ui_api(CPU *c,const char *name,uint64_t *result) {
     if(IS("SHBrowseForFolderA")) RET(native_folder_dialog(c,A(0)));
     if(IS("SHGetPathFromIDListA")) { char *path=A(0) ? guest_string(c,A(0)) : NULL;if(!path || strlen(path)>=260 || !A(1)) RET(0);uint8_t *out=writable_memory(c,A(1),strlen(path)+1);if(out) memcpy(out,path,strlen(path)+1);RET(out!=NULL); }
     if(IS("SetPropA") || IS("GetPropA") || IS("RemovePropA")) { char *key=A(1)>=65536 ? text(c,A(1),0) : NULL;unsigned empty=4096;for(unsigned i=0;i<4096;i++) { if(!properties[i].hwnd && empty==4096) empty=i;if(properties[i].hwnd==A(0) && (key ? (properties[i].name && !strcmp(key,properties[i].name)) : (!properties[i].name && properties[i].key==A(1)))) { uint64_t old=properties[i].value;if(IS("SetPropA")) properties[i].value=A(2);if(IS("RemovePropA")) { free(properties[i].name);memset(&properties[i],0,sizeof properties[i]); }free(key);RET(IS("SetPropA") ? 1 : old); } }if(IS("SetPropA") && empty<4096) { properties[empty].hwnd=A(0);properties[empty].key=A(1);properties[empty].name=key;properties[empty].value=A(2);RET(1); }free(key);RET(0); }
+    if(IS("ChildWindowFromPointEx")){Window *parent=window(A(0));if(!parent)RET(0);int x=(int32_t)A(1),y=(int32_t)(A(1)>>32);if(x<0 || y<0 || x>=client_width(parent) || y>=client_height(parent))RET(0);Window *children[MAX_WINDOWS];unsigned count=child_order(parent,children);while(count){Window *child=children[--count];if(((A(2)&1) && !child->visible) || ((A(2)&2) && (child->style&0x08000000)) || ((A(2)&4) && (child->exstyle&0x20)))continue;if(x>=child->x && y>=child->y && x<child->x+child->w && y<child->y+child->h)RET(child->hwnd);}RET(parent->hwnd);}
     if(IS("WindowFromPoint")) { int px=(int32_t)A(0),py=(int32_t)(A(0)>>32);for(int i=MAX_WINDOWS-1;i>0;i--) { Window *w=&ui.windows[i];if(!w->used || !w->native || !w->visible) continue;if(local_coordinates() && ui.pointer_window && coordinate_space(w)!=coordinate_space(window(ui.pointer_window))) continue;int x,y;origin(w,&x,&y);if(px>=x && py>=y && px<x+w->w && py<y+w->h) { int localx=px-x,localy=py-y;Window *found=hit(w,&localx,&localy);RET(found ? found->hwnd : w->hwnd); } }RET(0); }
     if(IS("GetWindowThreadProcessId")) { if(A(1)) store(c,A(1),32,getpid());RET(1); }
     if(IS("GetTopWindow")) { for(unsigned i=1;i<MAX_WINDOWS;i++) if(ui.windows[i].used && ui.windows[i].parent==A(0)) RET(ui.windows[i].hwnd);RET(0); }
@@ -936,8 +955,8 @@ int ui_api(CPU *c,const char *name,uint64_t *result) {
     if(IS("GetMonitorInfoA")) { rectangle(c,A(1)+4,0,0,1280,800);rectangle(c,A(1)+20,0,0,1280,800);store(c,A(1)+36,32,1);RET(1); }
     if(IS("CoCreateInstance")) { if(A(4)) store(c,A(4),64,0);RET(0x80040154u); } /* No Windows COM classes are registered on the SDL host. */
     if(IS("CoTaskMemFree")) { guest_free(c,A(0));RET(0); }
-    if(IS("RegisterDragDrop")) RET(0x80004001u);
-    if(IS("RevokeDragDrop")) RET(0x80040100u);
+    if(IS("RegisterDragDrop")){Window *w=window(A(0));NativeDropTarget *target=(void*)(uintptr_t)A(1);if(!w || !target)RET(0x80070057u);if(w->drop_target)RET(0x80040101u);target->methods->addref(target);w->drop_target=target;SDL_SetEventEnabled(SDL_EVENT_DROP_FILE,true);SDL_SetEventEnabled(SDL_EVENT_DROP_BEGIN,true);SDL_SetEventEnabled(SDL_EVENT_DROP_COMPLETE,true);SDL_SetEventEnabled(SDL_EVENT_DROP_POSITION,true);RET(0);}
+    if(IS("RevokeDragDrop")){Window *w=window(A(0));if(!w || !w->drop_target)RET(0x80040100u);native_drop_forget(w);RET(0);}
     if(IS("DoDragDrop")) { if(A(3)) store(c,A(3),32,0);RET(0x40101u); }
     if(IS("OleInitialize") || IS("CoInitializeEx")) RET(0);
     if(IS("InitCommonControls")) RET(0);

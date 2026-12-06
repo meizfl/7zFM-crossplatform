@@ -1,4 +1,4 @@
-# Platform / architecture evidence — 2026-11-29
+# Platform / architecture evidence — 2026-12-06
 
 No configuration has full TASK.md functional/visual/theme/architecture parity.
 
@@ -139,3 +139,21 @@ Runtime on actual macOS 10.12 and 11 remains NOT TESTED. Three XDG Trash-specifi
 cases are excluded on macOS; Finder Trash/native picker UI remain unverified.
 Normal GitHub release publication is not a claim of full TASK.md parity or
 architectural stability; the existing Windows GUI/native ABI debt still applies.
+
+## Overwrite / incoming drop corrections — 2026-12-06
+
+Linux glibc x86_64 rebuilt successfully. Complete 31/31 dummy CTest groups pass
+(96.47 s); extended overwrite/drop cases subsequently pass on the same backend.
+Private gamescope --headless --expose-wayland: all six overwrite buttons,
+tar.gz/zst conflict paths and SDL drop create/cancel/folder/ZIP-update cases pass.
+Private SDL X11: real Xdnd text/uri-list selection (including escaped Unicode)
+creates an original-codec archive and restores exact bytes. This is stronger
+than synthetic SDL drop events alone, but is not a native Wayland drag source.
+All tests use temporary profiles/files with host displays removed before
+starting the private compositor. No test window was shown on the user's desktop.
+
+Provided stock 7zG.exe: private Wine prefix and headless compositor verify six
+overwrite actions exist and Yes exits 0 with exact replacement bytes. Main-thread
+UI marshalling and typed incoming drop contracts remain to be checked on musl
+and macOS; Windows uses the unchanged original Win32 implementation. Existing
+architecture debt and NOT TESTED platform entries remain applicable.

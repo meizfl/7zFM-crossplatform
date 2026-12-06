@@ -1,10 +1,38 @@
-# Parity status — 2026-11-29
+# Parity status — 2026-12-06
 
-The project is **not complete** under TASK.md. The previous 11-group baseline passed; the latest build fixes real Zenity cancellation and Shift selection. All 11 groups passed (29.31 s). User-observed input and file-picker defects override earlier
-optimistic summaries. This file distinguishes backend operation checks from
-actual SDL input checks.
+The project is **not complete** under TASK.md. Latest Linux glibc evidence is
+31/31 CTest groups, including overwrite crash and incoming drop regressions.
+Private native-backend and stock-reference comparisons are recorded below.
+This file distinguishes backend operation checks from actual SDL input and
+native drag-protocol checks; it does not claim complete platform/UI parity.
 
 ## Current work / resume here
+
+Current user defects: extraction overwrite SIGSEGV and incoming file drops.
+A small conflicting ZIP reproduced SIGSEGV before replacement; GDB showed
+main/progress and extraction/modal threads simultaneously uploading the same
+Cairo/SDL frame. Runtime UI calls from workers now marshal to SDL's main thread;
+main thread waits service pending SDL callbacks. Original overwrite handlers and
+codec/file operation code remain unchanged.
+
+Linux glibc: complete 31/31 CTest groups pass (96.47 s), plus extended overwrite
+and drop reruns. Mouse Yes/No/Yes-All/No-All/Rename/Cancel, tar.gz/tar.zst conflict
+extraction, Unicode multi-file drop/create/cancel, folder-row targeting and open
+ZIP update all have byte checks. Same cases pass on real Wayland video in a
+private headless compositor. A real X11 Xdnd URI selection also reaches original
+7-Zip and creates a byte-verified archive. Stock provided 7zG was compared under
+private headless Wine: six buttons and Yes result/exit 0 match.
+
+Incoming SDL batches now use typed IDataObject/IDropTarget contracts and original
+7-Zip target logic. ChildWindowFromPointEx and ListView_HitTest now identify the
+actual child/item instead of returning the first child/item 0. Incoming operation
+is copy only. Outgoing drags, full drag-over feedback and native Wayland protocol
+source handshakes remain unverified/unsupported. Do not mark full DnD parity.
+These new changes have not yet been rebuilt/tested on musl, macOS or Windows.
+Keep separate 7zG, native decorations and no resources.dll. Existing IR/ABI and
+Windows shared-GUI debt remains. Prior CI/release work below is historical.
+
+### Historical checkpoint, 2026-11-29
 
 Latest confirmed static Linux evidence: Alpine/musl ELF and embedded separate
 7zG have no PT_INTERP or DT_NEEDED. A copy of only the final 7zFM into an empty
@@ -151,7 +179,7 @@ See /tmp/7zip-ctest.log for the newest run (which may replace that baseline).
 | Delete/Trash | Confirmation and recoverable native Trash | PARTIAL | SDL toolbar click, confirmation and temporary XDG Trash byte comparison verified on Linux |
 | Properties | Stock shell General Properties equivalent | PARTIAL | Internal fallback values/autosize pass; General UI/attribute editing still missing |
 | Clipboard | Original text operations, incomplete Edit behavior | PARTIAL | Actual SDL Unicode copy/cut/paste verified in address Edit; file clipboard remains unverified |
-| Drag/drop | Native bridge to original target/source semantics | NOT IMPLEMENTED | RegisterDragDrop / DoDragDrop return unsupported |
+| Drag/drop | Native bridge to original target/source semantics | PARTIAL | Incoming file batches use original target, create/update/cancel/folder paths verified; real X11 and SDL Wayland routing verified; outgoing DoDragDrop and full hover/effect feedback remain unsupported/unverified |
 | External open/view/edit | Native association or configured executable | PARTIAL | Test opener really spawned and recorded selected path |
 | Long paths / install Unicode path | Correct UTF-16 ↔ UTF-8 | PARTIAL | New GetModuleFileNameW fix unverified; >MAX_PATH not tested |
 | File security / links | Native equivalents where possible | PARTIAL | Tar symlink/hard-link/mode extraction and overwrite pass; creation and broader metadata pending; token/ACL unsupported |

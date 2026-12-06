@@ -8,6 +8,7 @@
 #include "rt.h"
 #include <pthread.h>
 #include <stdatomic.h>
+#include <SDL3/SDL.h>
 #ifndef __APPLE__
 #include <sched.h>
 #endif
@@ -76,7 +77,7 @@ int threads_api(CPU *c,const char *name,uint64_t *result) {
 #endif
     }
     if(IS("ResumeThread")){Worker *w=worker_handle(c,A(0));if(!w)return 0;unsigned old=w->suspended;if(old)w->suspended=old-1;RET(old);}
-    if(IS("WaitForSingleObject")){Worker *w=worker_handle(c,A(0));if(!w)return 0;uint64_t elapsed=0;while(!w->done){if(A(1)!=UINT32_MAX && elapsed>=A(1))RET(258);unsigned depth=vm_release(c);struct timespec pause={0,1000000};nanosleep(&pause,NULL);vm_restore(c,depth);elapsed++;}RET(0);}
+    if(IS("WaitForSingleObject")){Worker *w=worker_handle(c,A(0));if(!w)return 0;uint64_t elapsed=0;while(!w->done){if(SDL_IsMainThread() && SDL_WasInit(SDL_INIT_VIDEO))SDL_PumpEvents();if(A(1)!=UINT32_MAX && elapsed>=A(1))RET(258);unsigned depth=vm_release(c);struct timespec pause={0,1000000};nanosleep(&pause,NULL);vm_restore(c,depth);elapsed++;}RET(0);}
     if(IS("GetCurrentThreadId")) RET(thread_id(c));
     if(IS("GetExitCodeThread")) { Worker *w=worker_handle(c,A(0));if(!w) { c->last_error=6;RET(0); }store(c,A(1),32,w->done ? w->exit_code : 259);RET(1); }
     if(IS("CloseHandle")) { Worker *w=worker_handle(c,A(0));if(!w) return 0;w->closed=1;RET(1); }

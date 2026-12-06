@@ -615,3 +615,31 @@ lookup behavior, and the mock publisher could write fake test/repo links to the
 real caller job summary. Eight cases also pass with an inherited PR ref and a
 sentinel caller summary; that summary remains unchanged. Production publisher
 behavior is unchanged. No native SDK audit needs repeating for this fixture fix.
+
+
+2026-12-06 overwrite/drop defects:
+- Reproduced exit -11 with a one-file ZIP collision, old bytes intact. GDB shows
+  two native threads in upload_frame on the same Window/Cairo frame, from the
+  progress loop and worker AskOverwrite modal loop. Serializing only a button
+  would miss the cause: runtime UI APIs now execute on SDL's main thread, with
+  synchronous worker requests and callback servicing while main waits for workers.
+- First post-fix input timed out because the diagnostic clicked x=60 outside Yes;
+  DUMP established Yes bounds x=150..246, y=273..299. Correct actual mouse clicks
+  pass all six original choices; Cancel must return original user-break 255.
+- RegisterDragDrop was unsupported and no SDL_DROP path existed. Added incoming
+  batch IDataObject/CF_HDROP -> original DragEnter/Drop. First create/cancel worked,
+  but archive update exposed fake ChildWindowFromPointEx (first child). Correct
+  child hit testing then exposed missing LVM_HITTEST: default 0 caused exception
+  in CDropTarget::PositionCursor on an empty list. API trace and catch-throw GDB
+  confirm this. Correct hit testing returns -1 for empty/out-of-range regions.
+- Real Xdnd helper initially searched only legacy WM_NAME; SDL uses UTF-8
+  _NET_WM_NAME. Corrected helper and byte assertions pass actual X11 selection.
+  gamescope can exit 0 even when its child fails: require explicit child PASS and
+  archive byte evidence, never use compositor exit status alone.
+- Wayland diagnostics first failed SDL init, not the program operation: gamescope
+  needs --expose-wayland for native clients. With that flag all overwrite/drop
+  cases pass. Do not retry application changes for a missing private backend.
+- Complete glibc CTest: 31/31, 96.47 s. Extra tar.gz/zst and folder-target cases,
+  private native Wayland video, real X11 Xdnd and stock Wine overwrite pass.
+  Native Wayland source-to-target drag protocol, outgoing drags, cross-platform
+  rebuilds and exhaustive threading lifetime audit are not proven by these checks.

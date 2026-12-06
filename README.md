@@ -86,3 +86,27 @@ env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=disabled: \
 This separate test uses temporary files/profiles, a real Zenity chooser, and
 XTest input to choose a ZIP and cancel. Do not set Z7_PRIVATE_DISPLAY against an
 existing desktop display. It does not verify Wayland portals or other OS pickers.
+
+## Overwrite and incoming file-drop regressions
+
+`original_gui_overwrite_input` checks all six original conflict buttons and
+`tar.gz`/`tar.zst` conflicts through SDL mouse events, including exact Unicode
+bytes and preservation on cancel/skip. `original_gui_drop_input` checks incoming
+batches, cancellation, folder targets and updates to an open ZIP. Incoming drops
+invoke the original 7-Zip target; outgoing drags remain incomplete.
+
+For actual X11 Xdnd URI selection, run only inside a private compositor:
+
+```
+cc tools/drop_x11_input.c -o /tmp/7zip-drop-x11 $(pkg-config --cflags --libs x11)
+env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=disabled: \
+  gamescope --backend headless -W 1024 -H 768 -- \
+  env Z7_PRIVATE_DISPLAY=1 python3 tools/test_native_drop.py \
+  --bin-dir build/linux --input-helper /tmp/7zip-drop-x11
+```
+
+The overwrite/drop SDL-input suites also accept `--video-driver wayland`, guarded
+by `Z7_PRIVATE_DISPLAY=1`. Native Wayland clients in gamescope additionally need
+`--expose-wayland`. This tests real Wayland rendering/input routing with injected
+SDL events; the separate X11 test exercises an actual native drag protocol.
+Always use temporary XDG configuration/cache roots for compositor diagnostics.
